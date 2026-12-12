@@ -767,7 +767,6 @@ function drawHandles(c, fr) {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const hd = headInfo(p, J);
       for (const j of J) { x0 = Math.min(x0, j[0]); y0 = Math.min(y0, j[1]); x1 = Math.max(x1, j[0]); y1 = Math.max(y1, j[1]); }
       x0 = Math.min(x0, hd.x - hd.r); y0 = Math.min(y0, hd.y - hd.r); x1 = Math.max(x1, hd.x + hd.r); y1 = Math.max(y1, hd.y + hd.r);
-      c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,122,26,.9)'; c.lineWidth = 1.5; c.strokeRect(x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20); c.setLineDash([]);
       c.fillStyle = '#ff7a1a'; c.font = 'bold 12px Segoe UI'; c.textAlign = 'center'; c.fillText(def.name, (x0 + x1) / 2, y1 + 24);
     }
     const k = W / (cv.getBoundingClientRect().width || W), rr = Math.max(isSel ? 6 : 4.5, (isSel ? 5 : 4) * k);
@@ -779,8 +778,6 @@ function drawHandles(c, fr) {
     }
     c.globalAlpha = 1;
   }
-  if (sel && sel.kind === 'text') { const L = lastLayouts.find(l => l.t.id === sel.id);
-    if (L) { c.setLineDash([6, 5]); c.strokeStyle = '#2f7df6'; c.lineWidth = 2; c.strokeRect(L.x0 - 8, L.y0 - 8, L.x1 - L.x0 + 16, L.y1 - L.y0 + 16); } }
   c.restore();
 }
 let playing = null;
