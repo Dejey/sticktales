@@ -168,7 +168,7 @@ b .ic,kbd .ic{width:14px;height:14px}
   <div class="sep"></div>
   <label class="chk" title="Show the previous frame faintly (O)"><input type="checkbox" id="cOnion" checked> Onion skin</label>
   <label class="chk" title="Text types out letter by letter when playing"><input type="checkbox" id="cType" checked> Typewriter</label>
-  <label class="chk" title="Pause on frames with new text long enough to read it"><input type="checkbox" id="cRead" checked> Reading time</label>
+  <label class="chk" title="Off: the animation never stops for text. On: frames with new words wait until there's time to read them."><input type="checkbox" id="cRead"> Pause for text</label>
   <div class="grow"></div>
   <button id="bHelp"><i data-ic="help"></i> Help</button>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -534,7 +534,7 @@ function updateMultiBar() {
   mb.style.display = 'block'; $('mClear').onclick = () => { multi = null; refreshFrameUI(); buildPanel(); };
 }
 let undoStack = [], redoStack = [];
-const opt = {dots:true, onion:true, type:true, read:true, loop:false, keepText:true, onePiece:false, pick:false};
+const opt = {dots:true, onion:true, type:true, read:false, loop:false, keepText:true, onePiece:false, pick:false};
 const PHONE_Q = '(max-width:760px), (max-height:520px) and (max-width:1000px)', LAND_Q = '(max-height:520px) and (max-width:1000px) and (orientation:landscape)';
 const isPhone = () => matchMedia(PHONE_Q).matches;
 function setTab(t) { document.body.dataset.tab = t; }
@@ -1343,9 +1343,12 @@ function playTick(now) {
 // what the story looks like at time `el` ms into frame `fi` (shared by Play, video and GIF export)
 function playState(fi, el, tim, rand) {
   const fr = P.frames[fi], reveal = {}, age = {}, key = [fi];
-  for (const t of fr.texts) if (tim.fresh.has(t.id)) {
-    age[t.id] = el; if (t.kind === 'sfx' && el < 180) key.push('p' + Math.floor(el / 30));
-    if (tim.typeMs && !['title', 'sfx'].includes(t.kind)) { reveal[t.id] = Math.floor(el / tim.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
+  for (const t of fr.texts) {
+    const limit = t.text.length * (tim.typeMs || 0) + 400; let a = el;
+    for (let j = fi - 1; j >= 0 && a < limit; j--) { const q = findText(P.frames[j], t.id); if (!q || q.text !== t.text || q.kind !== t.kind) break; a += frameTiming(j).dur; }
+    if (a >= limit) continue; // fully shown
+    age[t.id] = a; if (t.kind === 'sfx' && a < 180) key.push('p' + Math.floor(a / 30));
+    if (tim.typeMs && !['title', 'sfx'].includes(t.kind)) { reveal[t.id] = Math.floor(a / tim.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
   }
   let shake = null, overlay = null;
   if (fr.fx === 'shake') { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
@@ -1522,6 +1525,9 @@ function buildSample() {
   mk(dogrun, f => { f.hold = 2; f.fx = 'fadeout'; f.texts = [{id:uid('t'), kind:'narration', text:'And that is why Max now plays catch instead.', size:22, att:null, x:0, y:0}]; });
   F.push({id:uid('f'), hold:12, bg:'park', fx:'fadein', poses:[], texts:[{id:uid('t'), kind:'title', text:'THE END\nNow make your own story!', size:30, att:null, x:W/2, y:H/2}]});
   P.frames = F; cur = 1;
+  F.forEach((fr, i) => { const prev = F[i - 1]; let chars = 0;
+    for (const t of fr.texts) if (!prev || !prev.texts.some(q => q.id === t.id && q.text === t.text)) chars += t.text.length;
+    if (chars) fr.hold = Math.max(fr.hold, Math.round(P.fps * (1 + chars * .075))); });
 }
 
 // -------------------------------------------------------------- file ops, wiring
@@ -1530,6 +1536,7 @@ function syncHeader() {
   if (![...sf.options].some(o => o.value === v)) { sf.add(new Option(v, v)); [...sf.options].sort((a, b) => +a.value - +b.value).forEach(o => sf.appendChild(o)); }
   sf.value = v;
   opt.loop = !!P.loop; $('bLoop').classList.toggle('on', opt.loop);
+  opt.read = !!P.read; $('cRead').checked = opt.read;
 }
 function loadProject(obj) {
   if (!obj || !Array.isArray(obj.frames) || !obj.figs) throw new Error('Not a StickTales file');
@@ -1551,7 +1558,7 @@ $('projName').oninput = e => { P.name = e.target.value; autosave(); };
 $('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); toast(`Speed: ${P.fps} frames per second`); };
 $('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
 $('cType').onchange = e => opt.type = e.target.checked;
-$('cRead').onchange = e => opt.read = e.target.checked;
+$('cRead').onchange = e => { opt.read = P.read = e.target.checked; autosave(); toast(opt.read ? 'Frames with new text now wait so it can be read' : 'The animation no longer stops for text'); };
 function setLoop(on) { opt.loop = P.loop = !!on; $('bLoop').classList.toggle('on', opt.loop); autosave(); }
 $('bLoop').onclick = () => { setLoop(!opt.loop); toast(opt.loop ? (isMulti() ? `Loop on: the ${multi.size} picked frames repeat` : 'Loop on: the story repeats') : 'Loop off'); };
 $('cKeepText').onchange = e => opt.keepText = e.target.checked;
@@ -1575,7 +1582,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
-  <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. With <b>Reading time</b> on, frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
+  <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. The animation never stops for text unless you tick <b>Pause for text</b>. Then frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
   <li><b>Saving</b>: <b>Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>Open</b> to keep editing. Your work also auto-saves in this browser.</li>
   </ul><p style="text-align:right"><button class="primary" onclick="$('modal').style.display='none'">Let's go!</button></p>`; $('modal').style.display = 'flex'; };
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
