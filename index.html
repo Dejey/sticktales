@@ -42,7 +42,7 @@ h3:first-child{margin-top:0}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .grid2 button,.grid3 button{padding:5px 4px;font-size:13px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:4px}
-.tile span{font-size:19px;line-height:1}
+.tile span{display:block;line-height:0}
 .bgs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .bgs button{padding:2px;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:1px}
 .bgs canvas{width:100%;border-radius:5px;display:block}
@@ -71,6 +71,11 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 .thumb .n{position:absolute;left:3px;top:2px;font-size:10px;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;font-weight:700}
 .thumb .h{position:absolute;right:3px;bottom:2px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 4px}
 .thumb.cur{border-color:var(--accent)}
+.thumb.multi{border-color:var(--accent2);background:#e6f0ff;box-shadow:0 0 0 2px #bcd6ff}
+.thumb.multi.cur{border-color:var(--accent)}
+#multiBar{display:none;background:#e6f0ff;border:1px solid #bcd6ff;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:12.5px;color:#1d3f7a}
+#multiBar b{font-size:13.5px}
+#multiBar button{margin-top:6px;padding:3px 10px}
 .thumb.playing{border-color:var(--accent2)}
 .thumb.addnew{display:flex;align-items:center;justify-content:center;width:124px;height:71.5px;border:2px dashed var(--line);color:var(--muted);font-size:13px}
 .thumb.addnew:hover{border-color:var(--accent);color:var(--accent)}
@@ -79,73 +84,125 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 #modal h2{margin:0 0 8px;font-family:Georgia,serif}
 #modal li{margin:3px 0}
 .exOpt{display:grid;grid-template-columns:42px 1fr auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}
-.exOpt .ic{font-size:28px;grid-row:span 2;text-align:center}
+.exOpt .big{grid-row:span 2;text-align:center}
 .exOpt b{font-size:15px}
 .exOpt .d{grid-column:2;color:var(--muted);font-size:12.5px}
 .exOpt .act{grid-row:1 / span 2;grid-column:3;display:flex;gap:6px;align-items:center}
 #exProg{display:none;margin-top:10px}
 #exProg .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
 #exProg .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+.ic{width:16px;height:16px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.logo .ic{width:26px;height:26px;color:var(--accent);stroke-width:2.6}
+.exOpt .big .ic{width:30px;height:30px;color:var(--accent)}
+.tile canvas{display:block}
+.exprs canvas{display:block;margin:0 auto}
+.cast canvas{vertical-align:middle;margin-right:4px}
+h3 canvas{vertical-align:middle;margin-right:4px}
+b .ic,kbd .ic{width:14px;height:14px}
+#tabs{display:none}
+.ikrow{display:flex;gap:5px;margin:4px 0}
+.ikrow button{flex:1}
 #toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#2b2622;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+/* ---------- phone layout ---------- */
+@media (max-width:760px), (max-height:520px) and (max-width:1000px) {
+  html,body{height:100%}
+  #app{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:44px auto auto minmax(0,1fr) 54px;grid-template-areas:"head" "stage" "foot" "panel" "tabs"}
+  main{display:contents}
+  header{grid-area:head;padding:0 8px;gap:5px}
+  header button{font-size:0;padding:6px 8px} header button .ic{width:19px;height:19px} header label.chk{font-size:12.5px}
+  #projName{width:96px}
+  .logo{font-size:0;margin-right:0} .logo .ic{width:24px;height:24px}
+  #projName{width:112px}
+  #stage{grid-area:stage;padding:6px 6px 2px}
+  footer{grid-area:foot;padding:3px 6px 4px}
+  #tlbar{flex-wrap:nowrap;overflow-x:auto;margin-bottom:3px;padding-bottom:2px}
+  #tlbar button{padding:6px 9px}
+  .thumb canvas{width:80px;height:45px}
+  .thumb.addnew{width:84px;height:49px}
+  #left,#right{grid-area:panel;border:0;border-top:1px solid var(--line);display:none;min-height:0}
+  body[data-tab=add] #left, body[data-tab=scene] #left, body[data-tab=edit] #right{display:block}
+  body[data-tab=add] #leftScene, body[data-tab=scene] #leftAdd{display:none}
+  #left .grid2{grid-template-columns:repeat(4,1fr)} #left .grid3{grid-template-columns:repeat(5,1fr)} .bgs{grid-template-columns:repeat(4,1fr)}
+  #tabs{grid-area:tabs;display:flex;background:var(--panel);border-top:1px solid var(--line)}
+  #tabs button{flex:1;border:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted)}
+  #tabs button .ic{width:22px;height:22px}
+  body[data-tab=add] #tabs [data-tab=add], body[data-tab=scene] #tabs [data-tab=scene], body[data-tab=edit] #tabs [data-tab=edit]{color:var(--accent);font-weight:700}
+  #modal .box{max-width:94vw;padding:14px 16px}
+  .exOpt{grid-template-columns:36px 1fr} .exOpt .act{grid-column:1 / -1;grid-row:auto;justify-content:flex-end}
+  #toast{bottom:90px}
+  button,select,input{min-height:32px}
+  input[type=checkbox]{min-height:0;width:18px;height:18px}
+}
+@media (max-height:520px) and (max-width:1000px) and (orientation:landscape) {
+  #app{grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:40px minmax(0,1fr) auto 48px;grid-template-areas:"head head" "stage panel" "foot panel" "foot tabs"}
+  #left,#right{border-left:1px solid var(--line);border-top:0}
+  #left .grid2{grid-template-columns:repeat(3,1fr)} #left .grid3{grid-template-columns:repeat(4,1fr)} .bgs{grid-template-columns:repeat(3,1fr)}
+  .thumb canvas{width:64px;height:36px} .thumb.addnew{width:68px;height:40px}
+  #tabs{border-left:1px solid var(--line)}
+}
 </style>
 </head>
 <body>
 <div id="app">
 <header>
-  <div class="logo">🎬 Stick<b>Tales</b></div>
+  <div class="logo"><i data-ic="logo"></i>Stick<b>Tales</b></div>
   <input id="projName" type="text" title="Story name">
-  <button id="bNew" title="Start a new empty story">New</button>
-  <button id="bSample" title="Load the example story">Example</button>
-  <button id="bOpen" title="Open a saved story file">📂 Open</button>
-  <button id="bSave" class="primary" title="Save as GIF, video, picture or story file (Ctrl+S)">💾 Save</button>
+  <button id="bNew" title="Start a new empty story"><i data-ic="file"></i> New</button>
+  <button id="bSample" title="Load the example story"><i data-ic="film"></i> Example</button>
+  <button id="bOpen" title="Open a saved story file"><i data-ic="open"></i> Open</button>
+  <button id="bSave" class="primary" title="Save as GIF, video, picture or story file (Ctrl+S)"><i data-ic="save"></i> Save</button>
   <div class="sep"></div>
-  <button id="bUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
-  <button id="bRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+  <button id="bUndo" title="Undo (Ctrl+Z)"><i data-ic="undo"></i> Undo</button>
+  <button id="bRedo" title="Redo (Ctrl+Y)"><i data-ic="redo"></i> Redo</button>
   <div class="sep"></div>
   <label class="chk" title="Show the previous frame faintly (O)"><input type="checkbox" id="cOnion" checked> Onion skin</label>
   <label class="chk" title="Text types out letter by letter when playing"><input type="checkbox" id="cType" checked> Typewriter</label>
   <label class="chk" title="Pause on frames with new text long enough to read it"><input type="checkbox" id="cRead" checked> Reading time</label>
-  <label class="chk">FPS <input type="number" id="nFps" min="1" max="60" value="12"></label>
   <div class="grow"></div>
-  <button id="bHelp">❓ Help</button>
+  <button id="bHelp"><i data-ic="help"></i> Help</button>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
 </header>
 <main>
-  <aside id="left">
+  <aside id="left"><div id="leftAdd">
     <h3>Characters</h3>
     <div class="grid2" id="charBtns"></div>
     <h3>Props</h3>
     <div class="grid3" id="propBtns"></div>
     <h3>Story text</h3>
     <div class="grid2" id="textBtns"></div>
+    </div><div id="leftScene">
     <h3>Scene</h3>
     <div class="bgs" id="bgBtns"></div>
     <div class="row" style="margin-top:8px"><button id="bBgAll" style="flex:1">Use scene on all frames</button></div>
     <div class="row" id="bgColorRow" style="display:none"><span class="lbl">Color</span><input type="color" id="bgColor" value="#ffffff"></div>
-  </aside>
+  </div></aside>
   <section id="stage">
     <canvas id="cv" width="960" height="540"></canvas>
     <div id="playOverlay"></div>
   </section>
-  <aside id="right"><div id="panel"></div></aside>
+  <aside id="right"><div id="multiBar"></div><div id="panel"></div></aside>
 </main>
 <footer>
   <div id="tlbar">
-    <button id="bFirst" title="First frame (Home)">⏮</button>
-    <button id="bPrev" title="Previous frame (←)">◀</button>
-    <button id="bPlay" class="primary" title="Play / stop (Space)" style="min-width:86px">▶ Play</button>
-    <button id="bNext" title="Next frame (→)">▶</button>
+    <button id="bFirst" title="First frame (Home)"><i data-ic="first"></i></button>
+    <button id="bPrev" title="Previous frame (←)"><i data-ic="prev"></i></button>
+    <button id="bPlay" class="primary" title="Play / stop (Space)" style="min-width:86px"><i data-ic="play"></i> Play</button>
+    <button id="bNext" title="Next frame (→)"><i data-ic="next"></i></button>
     <span id="frameLbl">1 / 1</span>
+    <label class="chk" title="Frames per second: more = faster and smoother. Each frame lasts 1/FPS seconds (times its Hold).">FPS <select id="nFps">
+      <option value="4">4 (slow)</option><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option>
+      <option value="15">15</option><option value="18">18</option><option value="20">20</option><option value="24">24 (film)</option><option value="30">30</option><option value="60">60 (fast)</option></select></label>
     <label class="chk"><input type="checkbox" id="cLoop"> Loop</label>
     <div class="sep"></div>
-    <button id="bAddFrame" class="primary" title="Copy this frame to a new frame after it (N)">＋ Next frame</button>
+    <button id="bAddFrame" class="primary" title="Copy this frame to a new frame after it (N)"><i data-ic="plus"></i> Next frame</button>
     <label class="chk" title="New frames keep this frame's text"><input type="checkbox" id="cKeepText" checked> keep text</label>
-    <button id="bTween" title="Add smooth in-between frames from this frame to the next (T)">✨ Smooth</button>
+    <button id="bPick" title="Tap frames to pick many (same as Shift/Ctrl-click)"><i data-ic="check"></i> Pick many</button>
+    <button id="bTween" title="Add smooth in-between frames from this frame to the next (T)"><i data-ic="sparkle"></i> Smooth</button>
     <input type="number" id="nTween" min="1" max="12" value="3" title="How many in-between frames">
-    <button id="bDupFrame" title="Duplicate frame">⧉</button>
-    <button id="bMoveL" title="Move frame left">⇠</button>
-    <button id="bMoveR" title="Move frame right">⇢</button>
-    <button id="bDelFrame" class="danger" title="Delete this frame">🗑 Frame</button>
+    <button id="bDupFrame" title="Duplicate frame"><i data-ic="copy"></i></button>
+    <button id="bMoveL" title="Move frame left"><i data-ic="left"></i></button>
+    <button id="bMoveR" title="Move frame right"><i data-ic="right"></i></button>
+    <button id="bDelFrame" class="danger" title="Delete this frame"><i data-ic="trash"></i> Frame</button>
     <div class="sep"></div>
     <label class="chk" title="How many ticks this frame stays on screen">Hold <input type="number" id="nHold" min="1" max="240" value="1"></label>
     <label class="chk">Effect <select id="sFx">
@@ -154,6 +211,11 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
   </div>
   <div id="strip"></div>
 </footer>
+<nav id="tabs">
+  <button data-tab="add"><i data-ic="plus"></i><span>Add</span></button>
+  <button data-tab="scene"><i data-ic="image"></i><span>Scene</span></button>
+  <button data-tab="edit"><i data-ic="pencil"></i><span>Edit</span></button>
+</nav>
 </div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
@@ -215,50 +277,50 @@ const TYPES = {
 };
 // props: root at base (or center) + one rotate/size handle. draw(ctx,L,fig) in local coords, up = -y
 const PROPS = {
-  ball:  {label:'Ball',  icon:'⚽', len:18, color:'#e8452e', center:1, draw(c,L,f){
+  ball:  {label:'Ball',  len:18, color:'#e8452e', center:1, draw(c,L,f){
     c.beginPath(); c.arc(0,0,L,0,7); c.fillStyle=f.color; c.fill(); c.lineWidth=2.5; c.strokeStyle='#222'; c.stroke();
     c.beginPath(); c.moveTo(-L,0); c.quadraticCurveTo(0,L*.5,L,0); c.moveTo(0,-L); c.quadraticCurveTo(-L*.4,0,0,L); c.lineWidth=2; c.stroke();}},
-  sword: {label:'Sword', icon:'🗡', len:90, color:'#c9d3dd', draw(c,L,f){
+  sword: {label:'Sword', len:90, color:'#c9d3dd', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#333'; c.lineWidth=2;
     c.beginPath(); c.moveTo(-L*.06,-L*.2); c.lineTo(-L*.06,-L*.92); c.lineTo(0,-L*1.04); c.lineTo(L*.06,-L*.92); c.lineTo(L*.06,-L*.2); c.closePath(); c.fill(); c.stroke();
     c.fillStyle='#8a5a2b'; c.fillRect(-L*.2,-L*.22,L*.4,L*.07); c.strokeRect(-L*.2,-L*.22,L*.4,L*.07);
     c.fillRect(-L*.04,-L*.15,L*.08,L*.17); c.beginPath(); c.arc(0,L*.05,L*.05,0,7); c.fill();}},
-  box:   {label:'Box', icon:'📦', len:60, color:'#c8904f', draw(c,L,f){
+  box:   {label:'Box', len:60, color:'#c8904f', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#4a3218'; c.lineWidth=2.5; c.fillRect(-L/2,-L,L,L); c.strokeRect(-L/2,-L,L,L);
     c.beginPath(); c.moveTo(-L/2,-L); c.lineTo(L/2,0); c.moveTo(L/2,-L); c.lineTo(-L/2,0); c.lineWidth=1.5; c.stroke();}},
-  chair: {label:'Chair', icon:'🪑', len:96, color:'#9a6234', draw(c,L,f){
+  chair: {label:'Chair', len:96, color:'#9a6234', draw(c,L,f){
     c.strokeStyle=f.color; c.lineCap='round'; c.lineWidth=L*.07;
     c.beginPath(); c.moveTo(-L*.3,0); c.lineTo(-L*.3,-L*.45); c.lineTo(L*.3,-L*.45); c.lineTo(L*.3,0);
     c.moveTo(-L*.3,-L*.45); c.lineTo(-L*.36,-L); c.stroke();}},
-  table: {label:'Table', icon:'🟫', len:80, color:'#9a6234', draw(c,L,f){
+  table: {label:'Table', len:80, color:'#9a6234', draw(c,L,f){
     c.fillStyle=f.color; c.fillRect(-L*.8,-L,L*1.6,L*.12); c.fillRect(-L*.7,-L*.9,L*.1,L*.9); c.fillRect(L*.6,-L*.9,L*.1,L*.9);}},
-  car:   {label:'Car', icon:'🚗', len:60, color:'#2f7df6', draw(c,L,f){
+  car:   {label:'Car', len:60, color:'#2f7df6', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#222'; c.lineWidth=2.5;
     c.beginPath(); c.moveTo(-1.7*L,-.35*L); c.lineTo(-1.7*L,-.95*L); c.lineTo(-.9*L,-1.05*L); c.lineTo(-.5*L,-1.6*L); c.lineTo(.7*L,-1.6*L);
     c.lineTo(1.15*L,-1.05*L); c.lineTo(1.75*L,-.95*L); c.lineTo(1.75*L,-.35*L); c.closePath(); c.fill(); c.stroke();
     c.fillStyle='#bfe3ff'; c.beginPath(); c.moveTo(-.4*L,-1.48*L); c.lineTo(.05*L,-1.48*L); c.lineTo(.05*L,-1.08*L); c.lineTo(-.72*L,-1.08*L); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(.2*L,-1.48*L); c.lineTo(.64*L,-1.48*L); c.lineTo(.95*L,-1.08*L); c.lineTo(.2*L,-1.08*L); c.closePath(); c.fill();
     for(const wx of [-1.05,1.1]){ c.beginPath(); c.arc(wx*L,-.35*L,.35*L,0,7); c.fillStyle='#222'; c.fill(); c.beginPath(); c.arc(wx*L,-.35*L,.15*L,0,7); c.fillStyle='#ccc'; c.fill(); }}},
-  tree:  {label:'Tree', icon:'🌳', len:170, color:'#3e9b4a', draw(c,L,f){
+  tree:  {label:'Tree', len:170, color:'#3e9b4a', draw(c,L,f){
     c.fillStyle='#7a4f2a'; c.fillRect(-L*.06,-L*.55,L*.12,L*.55);
     c.fillStyle=f.color; for(const [x,y,r] of [[0,-.75,.28],[-.2,-.6,.2],[.2,-.6,.2],[-.12,-.92,.18],[.13,-.9,.18]]){ c.beginPath(); c.arc(x*L,y*L,r*L,0,7); c.fill(); }}},
-  house: {label:'House', icon:'🏠', len:150, color:'#f2d7a6', draw(c,L,f){
+  house: {label:'House', len:150, color:'#f2d7a6', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#5a3d22'; c.lineWidth=3; c.fillRect(-L*.55,-L*.65,L*1.1,L*.65); c.strokeRect(-L*.55,-L*.65,L*1.1,L*.65);
     c.fillStyle='#b8442f'; c.beginPath(); c.moveTo(-L*.68,-L*.63); c.lineTo(0,-L*1.05); c.lineTo(L*.68,-L*.63); c.closePath(); c.fill(); c.stroke();
     c.fillStyle='#7a4f2a'; c.fillRect(-L*.1,-L*.36,L*.2,L*.36); c.fillStyle='#bfe3ff'; c.fillRect(L*.22,-L*.48,L*.2,L*.18); c.fillRect(-L*.42,-L*.48,L*.2,L*.18);}},
-  rock:  {label:'Rock', icon:'🪨', len:40, color:'#8d8a84', draw(c,L,f){
+  rock:  {label:'Rock', len:40, color:'#8d8a84', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#4a4844'; c.lineWidth=2.5; c.beginPath(); c.moveTo(-L*1.2,0); c.quadraticCurveTo(-L*1.2,-L,-L*.2,-L); c.quadraticCurveTo(L*1.1,-L*1.05,L*1.2,0); c.closePath(); c.fill(); c.stroke();}},
-  heart: {label:'Heart', icon:'❤️', len:36, color:'#ff3d6e', center:1, draw(c,L,f){
+  heart: {label:'Heart', len:36, color:'#ff3d6e', center:1, draw(c,L,f){
     c.fillStyle=f.color; c.beginPath(); c.moveTo(0,L*.9); c.bezierCurveTo(-L*1.6,-L*.2,-L*.7,-L*1.3,0,-L*.45); c.bezierCurveTo(L*.7,-L*1.3,L*1.6,-L*.2,0,L*.9); c.fill();}},
-  star:  {label:'Star', icon:'⭐', len:30, color:'#ffc62e', center:1, draw(c,L,f){
+  star:  {label:'Star', len:30, color:'#ffc62e', center:1, draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#a07000'; c.lineWidth=2; c.beginPath();
     for(let i=0;i<10;i++){const r=i%2?L*.45:L, a=-Math.PI/2+i*Math.PI/5; c.lineTo(Math.cos(a)*r,Math.sin(a)*r);} c.closePath(); c.fill(); c.stroke();}},
-  cookie:{label:'Cookie', icon:'🍪', len:14, color:'#d69a4c', center:1, draw(c,L,f){
+  cookie:{label:'Cookie', len:14, color:'#d69a4c', center:1, draw(c,L,f){
     c.fillStyle=f.color; c.beginPath(); c.arc(0,0,L,0,7); c.fill(); c.fillStyle='#4a2a12';
     for(const [x,y] of [[-.4,-.3],[.3,-.4],[.1,.3],[-.3,.4],[.5,.2]]){ c.beginPath(); c.arc(x*L,y*L,L*.13,0,7); c.fill(); }}},
-  phone: {label:'Phone', icon:'📱', len:22, color:'#222', center:1, draw(c,L,f){
+  phone: {label:'Phone', len:22, color:'#222', center:1, draw(c,L,f){
     c.fillStyle=f.color; c.beginPath(); c.roundRect(-L*.5,-L,L,L*2,L*.15); c.fill(); c.fillStyle='#7fc7ff'; c.fillRect(-L*.4,-L*.85,L*.8,L*1.6);}},
-  door:  {label:'Door', icon:'🚪', len:180, color:'#8b5a2b', draw(c,L,f){
+  door:  {label:'Door', len:180, color:'#8b5a2b', draw(c,L,f){
     c.fillStyle=f.color; c.strokeStyle='#3d2610'; c.lineWidth=3; c.fillRect(-L*.25,-L,L*.5,L); c.strokeRect(-L*.25,-L,L*.5,L);
     c.fillStyle='#f0c040'; c.beginPath(); c.arc(L*.17,-L*.48,L*.03,0,7); c.fill();}},
 };
@@ -293,21 +355,20 @@ const POSES = {
 const POSE_LABELS = {stand:'Stand',walk1:'Walk A',walk2:'Walk B',run:'Run',sit:'Sit',wave:'Wave',cheer:'Cheer',point:'Point',think:'Think',
   shrug:'Shrug',kick:'Kick',punch:'Punch',jump:'Jump',scared:'Scared',sad:'Slump',hug:'Reach',lie:'Lie down',hands:'Hands on hips'};
 const EXPRS = ['none','happy','sad','angry','surprised','talk','laugh','scared','sleepy','love','smirk','meh'];
-const EXPR_ICON = {none:'○',happy:'🙂',sad:'🙁',angry:'😠',surprised:'😮',talk:'🗣',laugh:'😆',scared:'😨',sleepy:'😴',love:'😍',smirk:'😏',meh:'😐'};
 const HAIRS = ['none','spiky','short','long','ponytail','bun','curly','pigtails'];
 const HATS = ['none','cap','tophat','crown','party','bow','helmet','beanie','wizard'];
 const OUTFITS = ['none','dress','tie','cape','scarf','belt'];
 
 // -------------------------------------------------------------- text kinds
 const TEXT_KINDS = {
-  speech:   {label:'Speech',    icon:'💬', tail:1},
-  thought:  {label:'Thought',   icon:'💭', tail:1},
-  shout:    {label:'Shout',     icon:'🗯', tail:1},
-  whisper:  {label:'Whisper',   icon:'🤫', tail:1},
-  caption:  {label:'Caption',   icon:'📝'},
-  narration:{label:'Narration', icon:'🎙'},
-  title:    {label:'Title card',icon:'🎬'},
-  sfx:      {label:'Sound FX',  icon:'💥'},
+  speech:   {label:'Speech',    icon:'speech', tail:1},
+  thought:  {label:'Thought',   icon:'thought', tail:1},
+  shout:    {label:'Shout',     icon:'shout', tail:1},
+  whisper:  {label:'Whisper',   icon:'whisper', tail:1},
+  caption:  {label:'Caption',   icon:'caption'},
+  narration:{label:'Narration', icon:'narration'},
+  title:    {label:'Title card',icon:'title'},
+  sfx:      {label:'Sound FX',  icon:'sfx'},
 };
 const BUBBLE_FONT = '"Comic Sans MS","Chalkboard SE","Comic Neue","Segoe Print",cursive';
 
@@ -408,8 +469,33 @@ function drawBg(c, frame) {
 
 // -------------------------------------------------------------- project state
 let P, cur = 0, sel = null;
+let multi = null, multiAnchor = null; // frame ids picked with Shift/Ctrl-click on the timeline
+const isMulti = () => !!(multi && multi.size > 1);
+const selFrames = () => isMulti() ? P.frames.filter(f => multi.has(f.id)) : [P.frames[cur]];
+function thumbsSel() { clearTimeout(thumbsSel._t); thumbsSel._t = setTimeout(() => selFrames().forEach(f => { const i = P.frames.indexOf(f); if (i >= 0) drawThumb(i); }), 150); }
+// copy some fields of text `t` (in the current frame) to the same text in the other selected frames
+function syncText(t, fields) {
+  if (!isMulti()) return; const here = frame();
+  for (const f of selFrames()) { if (f === here) continue; const x = findText(f, t.id); if (!x) continue;
+    for (const k of fields) { if (t[k] === undefined) delete x[k]; else x[k] = t[k]; }
+    if (fields.includes('att') && t.att && !findPose(f, t.att)) { const a = textAnchor(t, here); x.att = null; x.x = a.x; x.y = a.y; }
+  }
+  thumbsSel();
+}
+function updateMultiBar() {
+  const mb = $('multiBar'); if (!mb) return;
+  if (!isMulti()) { mb.style.display = 'none'; return; }
+  const n = multi.size; let extra = '';
+  if (sel && sel.kind === 'text') { const has = selFrames().filter(f => findText(f, sel.id)).length; extra = `<br>This text is in <b>${has}</b> of them${has < n ? ' (only those change)' : ''}.`; }
+  mb.innerHTML = `<b>${n} frames selected.</b> New text, text edits, hold, effect and scene changes go to all of them.${extra}<br><button id="mClear">Done (select one frame)</button>`;
+  mb.style.display = 'block'; $('mClear').onclick = () => { multi = null; refreshFrameUI(); buildPanel(); };
+}
 let undoStack = [], redoStack = [];
-const opt = {onion:true, type:true, read:true, loop:false, keepText:true};
+const opt = {onion:true, type:true, read:true, loop:false, keepText:true, onePiece:false, pick:false};
+const PHONE_Q = '(max-width:760px), (max-height:520px) and (max-width:1000px)', LAND_Q = '(max-height:520px) and (max-width:1000px) and (orientation:landscape)';
+const isPhone = () => matchMedia(PHONE_Q).matches;
+function setTab(t) { document.body.dataset.tab = t; }
+let lastPtr = 'mouse';
 
 function newProject(name) {
   return {v:1, name:name || 'My Story', fps:12, figs:{}, frames:[{id:uid('f'), hold:1, bg:'park', fx:'none', poses:[], texts:[]}]};
@@ -420,6 +506,7 @@ function addFigDef(type, o = {}) {
     scale: o.scale || 1, hair: o.hair || 'none', hairColor: o.hairColor || '#5b3416', hat: o.hat || 'none', hatColor: o.hatColor || '#d33a2c', outfit: o.outfit || 'none', outfitColor: o.outfitColor || '#e65b9a'};
   P.figs[id] = def; return def;
 }
+function addFigDefPreview(type, o) { const keep = P.figs, tmp = {}; P.figs = tmp; const d = addFigDef(type, o); P.figs = keep; return d; }
 function makePose(def, x, y, angs) {
   const T = TYPES[def.type];
   return {f:def.id, x, y, a: angs ? angs.slice() : T.segs.map(g => g.ang), expr: T.kind === 'body' ? 'happy' : 'none', look: 0};
@@ -510,7 +597,7 @@ function drawHat(c, r, def, look) {
     case 'bow': c.save(); c.translate(r*.65, -r*.85); c.beginPath(); c.moveTo(0, 0); c.lineTo(-r*.5, -r*.32); c.lineTo(-r*.5, r*.32); c.closePath(); c.moveTo(0, 0); c.lineTo(r*.5, -r*.32); c.lineTo(r*.5, r*.32); c.closePath(); c.fill(); c.beginPath(); c.arc(0, 0, r*.14, 0, 7); c.fill(); c.restore(); break;
     case 'helmet': c.beginPath(); c.arc(0, 0, r*1.2, Math.PI*1.08, Math.PI*1.92); c.lineTo(r*1.2, r*.15); c.lineTo(r*.9, r*.15); c.arc(0, 0, r*.9, -.05, Math.PI+.05, true); c.lineTo(-r*1.2, r*.15); c.closePath(); c.fill(); break;
     case 'beanie': c.beginPath(); c.arc(0, -r*.1, r*1.06, Math.PI, 0); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.fillRect(-r*1.08, -r*.32, r*2.16, r*.3); c.beginPath(); c.arc(0, -r*1.25, r*.25, 0, 7); c.fill(); break;
-    case 'wizard': c.beginPath(); c.moveTo(-r*1.5, -r*.65); c.lineTo(r*1.5, -r*.65); c.lineTo(r*.7, -r*.95); c.lineTo(-r*.2*f, -r*2.9); c.lineTo(-r*.7, -r*.95); c.closePath(); c.fill(); c.fillStyle = '#ffd34d'; c.font = `${r*.7}px serif`; c.fillText('★', -r*.3, -r*1.3); break;
+    case 'wizard': c.beginPath(); c.moveTo(-r*1.5, -r*.65); c.lineTo(r*1.5, -r*.65); c.lineTo(r*.7, -r*.95); c.lineTo(-r*.2*f, -r*2.9); c.lineTo(-r*.7, -r*.95); c.closePath(); c.fill(); c.fillStyle = '#ffd34d'; c.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r*.12 : r*.28, a = -Math.PI/2 + i*Math.PI/5; c.lineTo(-r*.05 + Math.cos(a)*rr, -r*1.35 + Math.sin(a)*rr); } c.fill(); break;
   }
 }
 function drawFigure(c, pose, alpha = 1) {
@@ -683,10 +770,11 @@ function drawHandles(c, fr) {
       c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,122,26,.9)'; c.lineWidth = 1.5; c.strokeRect(x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20); c.setLineDash([]);
       c.fillStyle = '#ff7a1a'; c.font = 'bold 12px Segoe UI'; c.textAlign = 'center'; c.fillText(def.name, (x0 + x1) / 2, y1 + 24);
     }
-    const rr = isSel ? 6 : 4.5;
+    const k = W / (cv.getBoundingClientRect().width || W), rr = Math.max(isSel ? 6 : 4.5, (isSel ? 5 : 4) * k);
+    const ikEnd = new Set(); if (p.ik) { const T = TYPES[def.type]; T.segs.forEach((g, i) => { if (ikParent(T, i) >= 0) ikEnd.add(i + 1); }); }
     for (let i = J.length - 1; i >= 0; i--) {
       c.beginPath(); c.arc(J[i][0], J[i][1], i ? rr : rr + 1.5, 0, 7);
-      c.fillStyle = i ? '#e3342f' : '#ff9a1a'; c.globalAlpha = isSel ? 1 : .75; c.fill();
+      c.fillStyle = !i ? '#ff9a1a' : ikEnd.has(i) ? '#1f9d55' : '#e3342f'; c.globalAlpha = isSel ? 1 : .75; c.fill();
       c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke();
     }
     c.globalAlpha = 1;
@@ -714,13 +802,22 @@ let thumbTimer = 0;
 function touchThumb() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (P.frames[cur]) drawThumb(cur); }, 120); }
 function buildStrip() {
   const st = $('strip'); st.innerHTML = '';
+  if (multi) { for (const id of [...multi]) if (!P.frames.some(f => f.id === id)) multi.delete(id); if (!multi.size) multi = null; }
   P.frames.forEach((fr, i) => {
     const d = document.createElement('div'); d.className = 'thumb' + (i === cur ? ' cur' : ''); d.dataset.i = i;
     d.appendChild(drawThumb(i));
     d.insertAdjacentHTML('beforeend', `<span class="n">${i + 1}</span>` + (fr.hold > 1 || fr.fx !== 'none' ? `<span class="h">${fr.hold > 1 ? '×' + fr.hold : ''}${fr.fx !== 'none' ? ' ' + fr.fx : ''}</span>` : ''));
-    d.onclick = () => goto(i); st.appendChild(d);
+    d.onclick = e => {
+      if (e.shiftKey) { const a = P.frames.findIndex(x => x.id === (multiAnchor || frame().id)), lo = Math.min(a < 0 ? cur : a, i), hi = Math.max(a < 0 ? cur : a, i);
+        multi = new Set(P.frames.slice(lo, hi + 1).map(x => x.id)); goto(i); return; }
+      if (e.ctrlKey || e.metaKey || opt.pick) { if (!multi) multi = new Set([frame().id]);
+        if (multi.has(fr.id) && multi.size > 1) { multi.delete(fr.id); if (fr.id === frame().id) goto(P.frames.findIndex(x => multi.has(x.id))); else { refreshFrameUI(); buildPanel(); } }
+        else { multi.add(fr.id); goto(i); } return; }
+      multi = null; multiAnchor = fr.id; goto(i);
+    };
+    st.appendChild(d);
   });
-  const add = document.createElement('div'); add.className = 'thumb addnew'; add.textContent = '＋ frame'; add.onclick = addFrame; st.appendChild(add);
+  const add = document.createElement('div'); add.className = 'thumb addnew'; add.innerHTML = ic('plus') + '&nbsp;frame'; add.onclick = addFrame; st.appendChild(add);
   const c = st.children[cur]; if (c) { const l = c.offsetLeft - st.clientWidth / 2 + 60; st.scrollLeft = Math.max(0, l); }
   for (const id of [...thumbCache.keys()]) if (!P.frames.some(f => f.id === id)) thumbCache.delete(id);
 }
@@ -730,11 +827,15 @@ function refreshFrameUI() {
   $('nHold').value = fr.hold; $('sFx').value = fr.fx || 'none';
   document.querySelectorAll('#bgBtns button').forEach(b => b.classList.toggle('on', b.dataset.bg === fr.bg));
   $('bgColorRow').style.display = fr.bg === 'color' ? 'flex' : 'none'; if (fr.bgColor) $('bgColor').value = fr.bgColor;
-  document.querySelectorAll('#strip .thumb').forEach((t, i) => t.classList.toggle('cur', i === cur));
+  document.querySelectorAll('#strip .thumb').forEach((t, i) => { t.classList.toggle('cur', i === cur); t.classList.toggle('multi', !!(isMulti() && P.frames[i] && multi.has(P.frames[i].id))); });
+  if (isMulti()) $('frameLbl').textContent = `${cur + 1} / ${P.frames.length} · ${multi.size} picked`;
+  updateMultiBar();
 }
 function goto(i) {
   if (playing) stopPlay();
   cur = Math.max(0, Math.min(P.frames.length - 1, i));
+  if (multi && !multi.has(P.frames[cur].id)) multi = null;
+  if (!multi) multiAnchor = P.frames[cur].id;
   if (sel && !(sel.kind === 'fig' ? findPose(frame(), sel.id) : findText(frame(), sel.id))) sel = null;
   refreshFrameUI(); buildPanel(); render();
   const st = $('strip'), c = st.children[cur]; if (c) { const l = c.offsetLeft - st.clientWidth / 2 + 60; if (c.offsetLeft < st.scrollLeft || c.offsetLeft + 124 > st.scrollLeft + st.clientWidth) st.scrollLeft = Math.max(0, l); }
@@ -746,18 +847,21 @@ function changed(structural) {
 
 // -------------------------------------------------------------- undo / autosave
 function snap() { undoStack.push(JSON.stringify({P, cur})); if (undoStack.length > 120) undoStack.shift(); redoStack = []; }
-function restore(s) { const o = JSON.parse(s); P = o.P; cur = Math.min(o.cur, P.frames.length - 1); thumbCache.clear(); syncHeader(); if (sel && !(P.figs[sel.id] || P.frames.some(f => findText(f, sel.id)))) sel = null; buildStrip(); goto(cur); autosave(); }
+function restore(s) { const o = JSON.parse(s); P = o.P; multi = null; cur = Math.min(o.cur, P.frames.length - 1); thumbCache.clear(); syncHeader(); if (sel && !(P.figs[sel.id] || P.frames.some(f => findText(f, sel.id)))) sel = null; buildStrip(); goto(cur); autosave(); }
 function undo() { if (!undoStack.length) return toast('Nothing to undo'); redoStack.push(JSON.stringify({P, cur})); restore(undoStack.pop()); }
 function redo() { if (!redoStack.length) return toast('Nothing to redo'); undoStack.push(JSON.stringify({P, cur})); restore(redoStack.pop()); }
 let saveTimer = 0;
-function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem('sticktales_v1', JSON.stringify(P)); } catch (e) {} }, 400); }
+function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem('sticktales_v2', JSON.stringify(P)); } catch (e) {} }, 400); }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity = 0, 1600); }
 
 // -------------------------------------------------------------- frame ops
 function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; if (!keepText) n.texts = []; return n; }
 function addFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), opt.keepText)); cur++; changed(true); goto(cur); }
 function dupFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), true)); cur++; changed(true); goto(cur); }
-function delFrame() { if (P.frames.length < 2) return toast('A story needs at least one frame'); snap(); P.frames.splice(cur, 1); cur = Math.min(cur, P.frames.length - 1); changed(true); goto(cur); }
+function delFrame() {
+  if (isMulti()) { if (multi.size >= P.frames.length) return toast('A story needs at least one frame'); snap(); const n = multi.size, first = P.frames.findIndex(f => multi.has(f.id));
+    P.frames = P.frames.filter(f => !multi.has(f.id)); multi = null; cur = Math.min(first, P.frames.length - 1); toast(`Deleted ${n} frames`); changed(true); goto(cur); return; }
+  if (P.frames.length < 2) return toast('A story needs at least one frame'); snap(); P.frames.splice(cur, 1); cur = Math.min(cur, P.frames.length - 1); changed(true); goto(cur); }
 function moveFrame(d) { const j = cur + d; if (j < 0 || j >= P.frames.length) return; snap(); const [f] = P.frames.splice(cur, 1); P.frames.splice(j, 0, f); cur = j; changed(true); goto(cur); }
 function tweenFrames(A, B, n) {
   const out = [];
@@ -785,7 +889,7 @@ function addFigure(type, o = {}) {
   const n = fr.poses.length, x = W / 2 + ((n % 5) - 2) * 90;
   const p = makePose(def, x, 300, o.pose ? POSES[o.pose] : null); groundPose(p);
   if (TYPES[type].kind === 'prop' && TYPES[type].center && type !== 'ball') p.y = 240;
-  fr.poses.push(p); sel = {kind:'fig', id:def.id}; buildPanel(); changed(false);
+  fr.poses.push(p); sel = {kind:'fig', id:def.id}; buildPanel(); changed(false); if (isPhone()) setTab('edit');
 }
 function addText(kind) {
   snap(); const fr = frame();
@@ -795,34 +899,113 @@ function addText(kind) {
   if (TEXT_KINDS[kind].tail && sp) { const h = headInfo(sp), n = fr.texts.filter(q => q.att === sp.f).length; t.att = sp.f; t.x = (h.x < W / 2 ? 110 : -110) + n * 25; t.y = -95 - n * 75; }
   if (kind === 'caption') { t.x = 200; t.y = 50; }
   if (kind === 'sfx') { t.x = W / 2 + 120; t.y = 170; }
-  fr.texts.push(t); sel = {kind:'text', id:t.id}; buildPanel(); changed(false);
+  fr.texts.push(t);
+  if (isMulti()) { for (const f of selFrames()) if (f !== fr) { const c = clone(t); if (c.att && !findPose(f, c.att)) { const a = textAnchor(t, fr); c.att = null; c.x = a.x; c.y = a.y; } f.texts.push(c); } thumbsSel(); toast(`Added to ${multi.size} frames`); }
+  sel = {kind:'text', id:t.id}; buildPanel(); changed(false); if (isPhone()) setTab('edit');
   setTimeout(() => { const ta = $('pText'); if (ta) { ta.focus(); ta.select(); } }, 30);
 }
 
 // -------------------------------------------------------------- side panel
+// -------------------------------------------------------------- drawn icons (no emoji)
+const ICONS = {
+  logo:'<circle cx="12" cy="5" r="3" fill="currentColor"/><path d="M12 8v7M12 10l-5 3M12 10l5-3M12 15l-4 6M12 15l4 6"/>',
+  open:'<path d="M3 6h6l2 2h10v11H3z"/>', save:'<path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/>',
+  undo:'<path d="M9 13L4 8l5-5M4 8h10a6 6 0 0 1 0 12h-3"/>', redo:'<path d="M15 13l5-5-5-5M20 8H10a6 6 0 0 0 0 12h3"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17.2v.1"/>',
+  first:'<path d="M6 5v14"/><path d="M18 5l-9 7 9 7z" fill="currentColor"/>', prev:'<path d="M16 5l-9 7 9 7z" fill="currentColor"/>',
+  play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>', next:'<path d="M8 5l9 7-9 7z" fill="currentColor"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>', plus:'<path d="M12 5v14M5 12h14"/>',
+  sparkle:'<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="currentColor"/><path d="M19 3v4M17 5h4"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  left:'<path d="M19 12H5M11 6l-6 6 6 6"/>', right:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+  up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  flip:'<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>', ground:'<path d="M12 4v10M7 9l5 5 5-5M4 20h16"/>',
+  chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>', cutafter:'<path d="M4 12h9M10 8l4 4-4 4M18 5v14"/>',
+  dot:'<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>', check:'<path d="M5 12l5 5 9-10"/>',
+  film:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
+  file:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/>', image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 7"/>',
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24">${ICONS[n] || ''}</svg>`;
+function hiDPI(w, h) { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; c.style.width = w + 'px'; c.style.height = h + 'px'; const g = c.getContext('2d'); g.scale(2, 2); return [c, g]; }
+// a small picture of a character or prop, drawn by the game itself and cropped to fit
+const pvTmp = document.createElement('canvas'); pvTmp.width = pvTmp.height = 520;
+function figPreview(def, angs, w, h, expr, look) {
+  const id = '__pv', d = Object.assign({}, def, {id, thick:(def.thick || 7) * 1.5}), T = TYPES[d.type];
+  P.figs[id] = d; const pose = {f:id, x:260, y:T.kind === 'prop' && !T.center ? 430 : 300, a:(angs || T.segs.map(g => g.ang)).slice(), expr:expr || (T.kind === 'body' ? 'happy' : 'none'), look:look || 0};
+  const g = pvTmp.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 520, 520); drawFigure(g, pose); delete P.figs[id];
+  const px = g.getImageData(0, 0, 520, 520).data; let x0 = 520, y0 = 520, x1 = 0, y1 = 0;
+  for (let y = 0; y < 520; y += 2) for (let x = 0; x < 520; x += 2) if (px[(y * 520 + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const [c, o] = hiDPI(w, h); if (x1 <= x0) return c;
+  const bw = x1 - x0 + 6, bh = y1 - y0 + 6, k = Math.min(w / bw, h / bh);
+  o.drawImage(pvTmp, x0 - 3, y0 - 3, bw, bh, (w - bw * k) / 2, (h - bh * k) / 2, bw * k, bh * k); return c;
+}
+function facePreview(expr, size) {
+  const [c, g] = hiDPI(size, size), r = size * .42; g.translate(size / 2, size / 2);
+  g.fillStyle = '#1b1b1b'; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+  if (expr === 'none') { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-r * .35, r * .35); g.lineTo(r * .35, -r * .35); g.stroke(); }
+  else drawFace(g, r, expr, 0, '#ffffff', null); return c;
+}
+function textKindPreview(kind, w = 34, h = 24) {
+  const [c, g] = hiDPI(w, h); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 1.6; g.strokeStyle = '#1b1b1b'; g.fillStyle = '#fff';
+  const cx = w / 2, cy = h / 2 - 2, rx = w * .42, ry = h * .3;
+  const lines = (col, n = 2, y = cy) => { g.strokeStyle = col; g.lineWidth = 1.4; for (let i = 0; i < n; i++) { const yy = y - (n - 1) * 2.5 + i * 5; g.beginPath(); g.moveTo(cx - rx * .55, yy); g.lineTo(cx + rx * (i ? .2 : .55), yy); g.stroke(); } };
+  switch (kind) {
+    case 'speech': case 'whisper':
+      if (kind === 'whisper') g.setLineDash([2.5, 2]);
+      g.beginPath(); g.moveTo(cx - 6, cy + ry * .6); g.lineTo(cx - 9, h - 1); g.lineTo(cx + 1, cy + ry * .8); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.moveTo(cx - 5, cy + ry * .5); g.lineTo(cx, cy + ry * .5); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); lines(kind === 'whisper' ? '#888' : '#1b1b1b'); break;
+    case 'thought':
+      for (const [x, y, rr] of [[cx - rx * .55, cy, ry * .8], [cx, cy - ry * .45, ry * .95], [cx + rx * .55, cy, ry * .8], [cx, cy + ry * .35, ry * .8]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.stroke(); }
+      for (const [x, y, rr] of [[cx - rx * .55, cy, ry * .8], [cx, cy - ry * .45, ry * .95], [cx + rx * .55, cy, ry * .8], [cx, cy + ry * .35, ry * .8]]) { g.beginPath(); g.arc(x, y, rr - .8, 0, 7); g.fill(); }
+      for (const [x, y, rr] of [[cx - 8, h - 5, 2], [cx - 11, h - 2, 1.2]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.stroke(); } break;
+    case 'shout': g.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, k = i % 2 ? .7 : 1.08; g.lineTo(cx + Math.cos(a) * rx * k, cy + 1 + Math.sin(a) * (ry + 2) * k); } g.closePath(); g.fill(); g.stroke(); lines('#1b1b1b', 1, cy + 1); break;
+    case 'caption': g.fillStyle = '#fff4c2'; g.fillRect(3, 4, w - 6, h - 8); g.strokeRect(3, 4, w - 6, h - 8); lines('#3a2e1e', 2, h / 2); break;
+    case 'narration': g.fillStyle = '#bfe3ff'; g.fillRect(2, 2, w - 4, h - 4); g.fillStyle = '#1b1b1b'; g.fillRect(2, h - 9, w - 4, 7); g.strokeRect(2, 2, w - 4, h - 4);
+      g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(cx - 9, h - 5.5); g.lineTo(cx + 9, h - 5.5); g.stroke(); break;
+    case 'title': g.fillStyle = '#111'; g.fillRect(2, 2, w - 4, h - 4); g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(cx - 9, h / 2 - 2); g.lineTo(cx + 9, h / 2 - 2); g.stroke();
+      g.lineWidth = 1.2; g.beginPath(); g.moveTo(cx - 6, h / 2 + 4); g.lineTo(cx + 6, h / 2 + 4); g.stroke(); break;
+    case 'sfx': g.fillStyle = '#ffcc00'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, k = i % 2 ? .55 : 1.05; g.lineTo(cx + Math.cos(a) * rx * k, h / 2 + Math.sin(a) * (h * .46) * k); } g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#1b1b1b'; g.font = '900 11px Impact, Arial Black, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', cx, h / 2 + 1); break;
+  }
+  return c;
+}
+// swap placeholders in freshly built HTML for drawn pictures
+function hydrate(root) {
+  root.querySelectorAll('[data-ic]').forEach(e => { e.outerHTML = ic(e.dataset.ic); });
+  root.querySelectorAll('[data-tk]').forEach(e => e.replaceWith(textKindPreview(e.dataset.tk, +(e.dataset.w || 30), +(e.dataset.h || 20))));
+  root.querySelectorAll('[data-ex]').forEach(e => e.replaceWith(facePreview(e.dataset.ex, 22)));
+  root.querySelectorAll('[data-pv]').forEach(e => { const fr = frame(), p = findPose(fr, e.dataset.pv), d = P.figs[e.dataset.pv]; if (d) e.replaceWith(figPreview(d, p && p.a, 22, 22, p && p.expr, p && p.look)); });
+}
+
 function buildLeft() {
   const chars = [
-    ['👨', 'Man', 'stick', {name:'Man'}], ['👩', 'Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14'}],
-    ['🧒', 'Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['👴', 'Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
-    ['🦸', 'Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['🧙', 'Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
-    ['🐶', 'Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['🐱', 'Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
-    ['🐦', 'Bird', 'bird', {name:'Bird', color:'#2f7df6', thick:5, scale:.8}], ['🕴', 'Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
+    ['Man', 'stick', {name:'Man'}], ['Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14'}],
+    ['Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
+    ['Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
+    ['Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
+    ['Bird', 'bird', {name:'Bird', color:'#2f7df6', thick:5, scale:.8}], ['Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
   ];
-  $('charBtns').innerHTML = chars.map((c, i) => `<button class="tile" data-i="${i}"><span>${c[0]}</span>${c[1]}</button>`).join('');
-  $('charBtns').querySelectorAll('button').forEach(b => b.onclick = () => { const c = chars[+b.dataset.i]; const o = clone(c[3]); if (c[2] === 'stick') o.pose = 'stand'; addFigure(c[2], o); });
-  $('propBtns').innerHTML = Object.keys(PROPS).map(k => `<button class="tile" data-k="${k}"><span>${PROPS[k].icon}</span>${PROPS[k].label}</button>`).join('');
-  $('propBtns').querySelectorAll('button').forEach(b => b.onclick = () => addFigure(b.dataset.k, {name:PROPS[b.dataset.k].label}));
-  $('textBtns').innerHTML = Object.keys(TEXT_KINDS).map(k => `<button class="tile" data-k="${k}"><span>${TEXT_KINDS[k].icon}</span>${TEXT_KINDS[k].label}</button>`).join('');
-  $('textBtns').querySelectorAll('button').forEach(b => b.onclick = () => addText(b.dataset.k));
+  $('charBtns').innerHTML = chars.map((c, i) => `<button class="tile" data-i="${i}"><span></span>${c[0]}</button>`).join('');
+  $('charBtns').querySelectorAll('button').forEach(b => b.onclick = () => { const c = chars[+b.dataset.i]; const o = clone(c[2]); if (c[1] === 'stick') o.pose = 'stand'; addFigure(c[1], o); });
+  $('charBtns').querySelectorAll('button').forEach(b => { const c = chars[+b.dataset.i]; b.querySelector('span').appendChild(figPreview(addFigDefPreview(c[1], c[2]), c[1] === 'stick' ? POSES.wave : null, 56, 40)); });
+  $('propBtns').innerHTML = Object.keys(PROPS).map(k => `<button class="tile" data-k="${k}"><span></span>${PROPS[k].label}</button>`).join('');
+  $('propBtns').querySelectorAll('button').forEach(b => { b.onclick = () => addFigure(b.dataset.k, {name:PROPS[b.dataset.k].label}); b.querySelector('span').appendChild(figPreview(addFigDefPreview(b.dataset.k, {}), null, 34, 28)); });
+  $('textBtns').innerHTML = Object.keys(TEXT_KINDS).map(k => `<button class="tile" data-k="${k}"><span data-tk="${k}" data-w="40" data-h="28"></span>${TEXT_KINDS[k].label}</button>`).join('');
+  $('textBtns').querySelectorAll('button').forEach(b => b.onclick = () => addText(b.dataset.k)); hydrate($('textBtns'));
   $('bgBtns').innerHTML = Object.keys(BGS).map(k => `<button data-bg="${k}" title="${BGS[k].label}"><canvas width="96" height="54"></canvas>${BGS[k].label}</button>`).join('');
   $('bgBtns').querySelectorAll('button').forEach(b => {
     const c = b.querySelector('canvas').getContext('2d'); c.scale(.1, .1); drawBg(c, {bg:b.dataset.bg, bgColor:'#ffe1c2'});
-    b.onclick = () => { snap(); frame().bg = b.dataset.bg; changed(false); };
+    b.onclick = () => { snap(); selFrames().forEach(f => f.bg = b.dataset.bg); thumbsSel(); changed(false); };
   });
 }
 function selRow(label, id, opts, val, fmt = x => x) { return `<div class="row"><span class="lbl">${label}</span><select id="${id}">${opts.map(o => `<option value="${o}"${o === val ? ' selected' : ''}>${fmt(o)}</option>`).join('')}</select></div>`; }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 function buildPanel() {
+  updateMultiBar();
   const el = $('panel'), fr = frame();
   if (sel && sel.kind === 'fig' && findPose(fr, sel.id)) {
     const def = P.figs[sel.id], pose = findPose(fr, sel.id), T = TYPES[def.type], body = T.kind === 'body', human = T.segs === HUMAN_SEGS;
@@ -831,8 +1014,8 @@ function buildPanel() {
       <div class="row"><span class="lbl">Color</span><input type="color" id="pColor" value="${def.color}">${body ? `<span class="lbl" style="width:auto;margin-left:8px">Line</span><input type="range" id="pThick" min="2" max="18" value="${def.thick}" style="width:80px">` : ''}</div>
       <div class="row"><span class="lbl">Size</span><input type="range" id="pScale" min="0.25" max="3" step="0.05" value="${def.scale}"></div>`;
     if (body) {
-      h += `<h3>Face (this frame)</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e}">${EXPR_ICON[e]} ${e === 'none' ? '' : ''}</button>`).join('')}</div>
-        <h3>Looking</h3><div class="grid3"><button data-look="-1" class="${pose.look < 0 ? 'on' : ''}">◀ Left</button><button data-look="0" class="${!pose.look ? 'on' : ''}">● Front</button><button data-look="1" class="${pose.look > 0 ? 'on' : ''}">Right ▶</button></div>`;
+      h += `<h3>Face (this frame)</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e === 'none' ? 'no face' : e}"><span data-ex="${e}"></span></button>`).join('')}</div>
+        <h3>Looking</h3><div class="grid3"><button data-look="-1" class="${pose.look < 0 ? 'on' : ''}"><i data-ic="left"></i> Left</button><button data-look="0" class="${!pose.look ? 'on' : ''}"><i data-ic="dot"></i> Front</button><button data-look="1" class="${pose.look > 0 ? 'on' : ''}">Right <i data-ic="right"></i></button></div>`;
       if (human) {
         h += `<h3>Quick poses</h3><div class="poses">${Object.keys(POSES).map(k => `<button data-pose="${k}">${POSE_LABELS[k]}</button>`).join('')}</div>`;
         h += `<h3>Look</h3>${selRow('Hair', 'pHair', HAIRS, def.hair, cap)}<div class="row"><span class="lbl">Hair color</span><input type="color" id="pHairC" value="${def.hairColor}"></div>
@@ -840,13 +1023,18 @@ function buildPanel() {
           ${selRow('Outfit', 'pOutfit', OUTFITS, def.outfit, cap)}<div class="row"><span class="lbl">Outfit color</span><input type="color" id="pOutfitC" value="${def.outfitColor}"></div>`;
       } else h += `<h3>Look</h3>${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>`;
     }
+    if (body) h += `<h3>Posing mode</h3>
+      <div class="ikrow"><button id="ikOff" class="${pose.ik ? '' : 'on'}" title="Each red dot rotates its own piece">Normal</button><button id="ikOn" class="${pose.ik ? 'on' : ''}" title="Drag hands and feet; elbows and knees follow">IK</button></div>
+      <div class="ikrow"><button id="ikAllOff" title="Use Normal posing for this character on every frame">Normal on all frames</button><button id="ikAllOn" title="Use IK posing for this character on every frame">IK on all frames</button></div>
+      <label class="chk" style="margin:6px 0"><input type="checkbox" id="pOne" ${opt.onePiece ? 'checked' : ''}> Move one piece only (Shift)</label>`;
     h += `<h3>Actions</h3><div class="grid2">
-      <button id="aFlip" title="F">⇋ Flip</button><button id="aGround">⤓ Stand on ground</button>
-      <button id="aFwd">⬆ Bring front</button><button id="aBack">⬇ Send back</button>
-      <button id="aDup" title="Ctrl+D">⧉ Duplicate</button>${body ? '<button id="aSay">💬 Make it talk</button>' : '<span></span>'}
-      <button id="aDel" class="danger" title="Delete">✕ This frame</button><button id="aDelAll" class="danger">✕ All frames</button></div>
-      <p class="hint">Drag <b style="color:#e3342f">red</b> dots to bend joints (hold <kbd>Shift</kbd> to move only that one piece). Drag the <b style="color:#ff9a1a">orange</b> dot or the body to move it.</p>`;
-    el.innerHTML = h;
+      <button id="aFlip" title="F"><i data-ic="flip"></i> Flip</button><button id="aGround"><i data-ic="ground"></i> On ground</button>
+      <button id="aFwd"><i data-ic="up"></i> Bring front</button><button id="aBack"><i data-ic="down"></i> Send back</button>
+      <button id="aDup" title="Ctrl+D"><i data-ic="copy"></i> Duplicate</button>${body ? '<button id="aSay"><i data-ic="chat"></i> Make it talk</button>' : '<span></span>'}
+      <button id="aDel" class="danger" title="Delete"><i data-ic="x"></i> This frame</button><button id="aDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
+      <p class="hint">Drag <b style="color:#e3342f">red</b> dots to bend joints (hold <kbd>Shift</kbd> or tick "one piece only" to move only that one piece). With IK on, drag the <b style="color:#1f9d55">green</b> hands/feet and the elbows and knees bend by themselves. Drag the <b style="color:#ff9a1a">orange</b> dot or the body to move it.</p>`;
+    el.innerHTML = h; hydrate(el);
+    el.querySelector('h3').insertAdjacentElement('afterbegin', figPreview(def, pose.a, 22, 22, pose.expr, pose.look));
     const bindInput = (id, fn) => { const e = $(id); if (!e) return; e.addEventListener('focus', snap); e.addEventListener('pointerdown', snap, {once:false}); e.addEventListener('input', () => { fn(e.value); changed(false); }); };
     // pointerdown + focus both snapshot; drop duplicate
     const bindOnce = (id, fn, evt = 'input') => { const e = $(id); if (!e) return; let snapped = false; e.addEventListener(evt, () => { if (!snapped) { snap(); snapped = true; } fn(e.value); thumbsAll(); render(); autosave(); }); e.addEventListener('change', () => snapped = false); e.addEventListener('blur', () => snapped = false); };
@@ -863,6 +1051,9 @@ function buildPanel() {
     on('aFwd', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.push(pose); changed(false); });
     on('aBack', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.unshift(pose); changed(false); });
     on('aDup', duplicateSel);
+    on('ikOff', () => setIK(def.id, false, false)); on('ikOn', () => setIK(def.id, true, false));
+    on('ikAllOff', () => setIK(def.id, false, true)); on('ikAllOn', () => setIK(def.id, true, true));
+    if ($('pOne')) $('pOne').onchange = e => opt.onePiece = e.target.checked;
     on('aSay', () => addText('speech'));
     on('aDel', deleteSel);
     on('aDelAll', () => { snap(); for (const f of P.frames) { f.poses = f.poses.filter(p => p.f !== def.id); f.texts.forEach(t => { if (t.att === def.id) t.att = null; }); } delete P.figs[def.id]; sel = null; buildPanel(); changed(true); });
@@ -871,23 +1062,23 @@ function buildPanel() {
   if (sel && sel.kind === 'text' && findText(fr, sel.id)) {
     const t = findText(fr, sel.id), K = TEXT_KINDS[t.kind];
     const speakers = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
-    let h = `<h3>${K.icon} ${K.label}</h3><textarea id="pText" placeholder="Type what happens or what they say...">${esc(t.text)}</textarea>
-      ${selRow('Style', 'pKind', Object.keys(TEXT_KINDS), t.kind, k => TEXT_KINDS[k].icon + ' ' + TEXT_KINDS[k].label)}`;
+    let h = `<h3><span data-tk="${t.kind}" data-w="28" data-h="20"></span>${K.label}</h3><textarea id="pText" placeholder="Type what happens or what they say...">${esc(t.text)}</textarea>
+      ${selRow('Style', 'pKind', Object.keys(TEXT_KINDS), t.kind, k => TEXT_KINDS[k].label)}`;
     if (K.tail || t.kind === 'sfx' || t.kind === 'caption') h += `<div class="row"><span class="lbl">${K.tail ? 'Speaker' : 'Follows'}</span><select id="pAtt"><option value="">— nobody —</option>${speakers.map(d => `<option value="${d.id}"${t.att === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
     h += `<div class="row"><span class="lbl">Size</span><input type="range" id="pSize" min="12" max="48" value="${t.size || 22}"></div>
       <div class="row"><span class="lbl">Text color</span><input type="color" id="pTColor" value="${t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555555'}[t.kind] || '#1b1b1b')}">
       ${t.kind !== 'sfx' ? `<span class="lbl" style="width:auto;margin-left:8px">Fill</span><input type="color" id="pFill" value="${(t.fill && t.fill[0] === '#') ? t.fill : ({caption:'#fff4c2', narration:'#0a0a0e', title:'#111111'}[t.kind] || '#ffffff')}">` : ''}</div>
-      <h3>Actions</h3><div class="grid2"><button id="aTDup">⧉ Duplicate</button><button id="aTNext">⇥ Remove after this</button>
-      <button id="aTDel" class="danger">✕ This frame</button><button id="aTDelAll" class="danger">✕ All frames</button></div>
-      <p class="hint">Drag the bubble on the stage to move it. Bubbles with a speaker follow that character around. Press <kbd>＋ Next frame</kbd> to keep talking — the text stays until you remove it.</p>`;
-    el.innerHTML = h;
+      <h3>Actions</h3><div class="grid2"><button id="aTDup"><i data-ic="copy"></i> Duplicate</button><button id="aTNext"><i data-ic="cutafter"></i> Remove after this</button>
+      <button id="aTDel" class="danger"><i data-ic="x"></i> ${isMulti() ? 'Picked frames' : 'This frame'}</button><button id="aTDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
+      <p class="hint">Drag the bubble on the stage to move it. Bubbles with a speaker follow that character around. Press <kbd>Next frame</kbd> to keep talking — the text stays until you remove it.</p>`;
+    el.innerHTML = h; hydrate(el);
     const ta = $('pText'); let s1 = false;
-    ta.addEventListener('input', () => { if (!s1) { snap(); s1 = true; } t.text = ta.value; render(); touchThumb(); autosave(); }); ta.addEventListener('blur', () => s1 = false);
-    $('pKind').onchange = e => { snap(); const old = t.kind; t.kind = e.target.value; if (t.kind === 'title' && old !== 'title') t.size = Math.max(t.size, 26); if (!TEXT_KINDS[t.kind].tail && !['sfx','caption'].includes(t.kind) && t.att) { const a = textAnchor(t, fr); t.att = null; t.x = a.x; t.y = a.y; } delete t.color; delete t.fill; buildPanel(); changed(false); };
-    if ($('pAtt')) $('pAtt').onchange = e => { snap(); const a = textAnchor(t, fr); const id = e.target.value || null; if (id) { const h2 = headInfo(findPose(fr, id)); t.att = id; t.x = a.x - h2.x; t.y = a.y - h2.y; if (Math.hypot(t.x, t.y) > 400) { t.x = h2.x < W / 2 ? 110 : -110; t.y = -95; } } else { t.att = null; t.x = a.x; t.y = a.y; } changed(false); };
-    let s2 = false; $('pSize').addEventListener('input', e => { if (!s2) { snap(); s2 = true; } t.size = +e.target.value; render(); touchThumb(); autosave(); }); $('pSize').addEventListener('change', () => s2 = false);
-    let s3 = false; $('pTColor').addEventListener('input', e => { if (!s3) { snap(); s3 = true; } t.color = e.target.value; render(); touchThumb(); autosave(); }); $('pTColor').addEventListener('change', () => s3 = false);
-    if ($('pFill')) { let s4 = false; $('pFill').addEventListener('input', e => { if (!s4) { snap(); s4 = true; } t.fill = e.target.value; render(); touchThumb(); autosave(); }); $('pFill').addEventListener('change', () => s4 = false); }
+    ta.addEventListener('input', () => { if (!s1) { snap(); s1 = true; } t.text = ta.value; syncText(t, ['text']); render(); touchThumb(); autosave(); }); ta.addEventListener('blur', () => s1 = false);
+    $('pKind').onchange = e => { snap(); const old = t.kind; t.kind = e.target.value; if (t.kind === 'title' && old !== 'title') t.size = Math.max(t.size, 26); if (!TEXT_KINDS[t.kind].tail && !['sfx','caption'].includes(t.kind) && t.att) { const a = textAnchor(t, fr); t.att = null; t.x = a.x; t.y = a.y; } delete t.color; delete t.fill; syncText(t, ['kind', 'size', 'color', 'fill', 'att', 'x', 'y']); buildPanel(); changed(false); };
+    if ($('pAtt')) $('pAtt').onchange = e => { snap(); const a = textAnchor(t, fr); const id = e.target.value || null; if (id) { const h2 = headInfo(findPose(fr, id)); t.att = id; t.x = a.x - h2.x; t.y = a.y - h2.y; if (Math.hypot(t.x, t.y) > 400) { t.x = h2.x < W / 2 ? 110 : -110; t.y = -95; } } else { t.att = null; t.x = a.x; t.y = a.y; } syncText(t, ['att', 'x', 'y']); changed(false); };
+    let s2 = false; $('pSize').addEventListener('input', e => { if (!s2) { snap(); s2 = true; } t.size = +e.target.value; syncText(t, ['size']); render(); touchThumb(); autosave(); }); $('pSize').addEventListener('change', () => s2 = false);
+    let s3 = false; $('pTColor').addEventListener('input', e => { if (!s3) { snap(); s3 = true; } t.color = e.target.value; syncText(t, ['color']); render(); touchThumb(); autosave(); }); $('pTColor').addEventListener('change', () => s3 = false);
+    if ($('pFill')) { let s4 = false; $('pFill').addEventListener('input', e => { if (!s4) { snap(); s4 = true; } t.fill = e.target.value; syncText(t, ['fill']); render(); touchThumb(); autosave(); }); $('pFill').addEventListener('change', () => s4 = false); }
     $('aTDup').onclick = duplicateSel;
     $('aTNext').onclick = () => { snap(); let n = 0; for (let i = cur + 1; i < P.frames.length; i++) { const f = P.frames[i], k = f.texts.length; f.texts = f.texts.filter(x => x.id !== t.id); n += k - f.texts.length; } toast(n ? `Removed from ${n} later frame${n > 1 ? 's' : ''}` : 'Not in later frames'); changed(true); };
     $('aTDel').onclick = deleteSel;
@@ -896,19 +1087,23 @@ function buildPanel() {
   }
   // nothing selected: frame overview
   const cast = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
-  el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}">${TYPES[d.type].kind === 'body' ? '🕺' : (PROPS[d.type] || {}).icon || '•'} ${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
-    ${fr.texts.map(t => `<button data-txt="${t.id}">${TEXT_KINDS[t.kind].icon} ${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
+  el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}"><span data-pv="${d.id}"></span>${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
+    ${fr.texts.map(t => `<button data-txt="${t.id}"><span data-tk="${t.kind}" data-w="24" data-h="17"></span>${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
+    <h3>Posing mode, every character</h3>
+    <div class="ikrow"><button id="ikEvOff">Normal on all frames</button><button id="ikEvOn">IK on all frames</button></div>
     <h3>How to make a story</h3>
     <ol class="hint" style="padding-left:18px;margin:4px 0">
       <li>Add characters & props from the left, pick a scene.</li>
       <li>Drag the <b style="color:#e3342f">red</b> dots to pose them. Pick a face and a quick pose on the right.</li>
-      <li>Click <b>💬 Speech</b>, <b>🎙 Narration</b> or <b>🎬 Title card</b> to tell the story.</li>
-      <li>Press <b>＋ Next frame</b> — it copies this frame. Move things a little. Repeat!</li>
-      <li>Use <b>✨ Smooth</b> to fill in-between frames automatically.</li>
-      <li>Press <b>▶ Play</b>. Text types itself out and the story waits so people can read it.</li>
+      <li>Click <b>Speech</b>, <b>Narration</b> or <b>Title card</b> to tell the story.</li>
+      <li>Press <b><i data-ic="plus"></i> Next frame</b> — it copies this frame. Move things a little. Repeat!</li>
+      <li>Use <b><i data-ic="sparkle"></i> Smooth</b> to fill in-between frames automatically.</li>
+      <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out and the story waits so people can read it.</li>
     </ol>
     <h3>Shortcuts</h3>
-    <p class="hint"><kbd>Space</kbd> play · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+    <p class="hint"><kbd>Space</kbd> play · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+  hydrate(el);
+  $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
   el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
   el.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => { sel = {kind:'text', id:b.dataset.txt}; buildPanel(); render(); });
 }
@@ -936,16 +1131,38 @@ function duplicateSel() {
 function deleteSel() {
   if (!sel) return; const fr = frame(); snap();
   if (sel.kind === 'fig') { fr.poses = fr.poses.filter(p => p.f !== sel.id); fr.texts.forEach(t => { if (t.att === sel.id) { const a = textAnchor(t, fr); t.att = null; t.x = a.x; t.y = a.y; } }); }
-  else fr.texts = fr.texts.filter(t => t.id !== sel.id);
+  else { const id = sel.id; for (const f of (isMulti() ? selFrames() : [fr])) f.texts = f.texts.filter(t => t.id !== id); thumbsSel(); }
   sel = null; buildPanel(); changed(false);
 }
 
 // -------------------------------------------------------------- canvas interaction
 let drag = null;
+// ---- IK: drag a hand/foot and the elbow/knee bends by itself (two-bone solver)
+function ikParent(T, i) { if (T.kind !== 'body' || T.desc[i].length) return -1; const ps = T.segs[i].p - 1; return ps >= 0 ? ps : -1; }
+function solveIK(p, T, i, m) {
+  const def = P.figs[p.f], s = def.scale, pi = ikParent(T, i), J = joints(p);
+  const base = J[T.segs[pi].p], mid = J[pi + 1], L1 = T.segs[pi].len * s, L2 = T.segs[i].len * s;
+  let dx = m[0] - base[0], dy = m[1] - base[1], d = Math.hypot(dx, dy) || .001;
+  const dc = Math.max(Math.abs(L1 - L2) + .01, Math.min(L1 + L2 - .01, d)), a0 = Math.atan2(dy, dx);
+  const al = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + dc * dc - L2 * L2) / (2 * L1 * dc))));
+  // two possible elbows: keep the one on the same side as now so the limb never flips
+  let best = null;
+  for (const sg of [1, -1]) { const a1 = a0 + sg * al, e = [base[0] + Math.cos(a1) * L1, base[1] + Math.sin(a1) * L1], dd = Math.hypot(e[0] - mid[0], e[1] - mid[1]); if (!best || dd < best.dd) best = {a1, e, dd}; }
+  const tx = base[0] + Math.cos(a0) * dc, ty = base[1] + Math.sin(a0) * dc;
+  const n1 = best.a1 / D, n2 = Math.atan2(ty - best.e[1], tx - best.e[0]) / D;
+  const d1 = angDiff(p.a[pi], n1), d2 = angDiff(p.a[i], n2);
+  p.a[pi] += d1; p.a[i] += d2;
+  for (const k of T.desc[pi]) if (k !== i) p.a[k] += d1;
+}
+function setIK(id, on, allFrames) {
+  snap(); let n = 0;
+  for (const f of (allFrames ? P.frames : selFrames())) for (const p of f.poses) if ((id == null || p.f === id) && P.figs[p.f] && TYPES[P.figs[p.f].type].kind === 'body') { p.ik = on; n++; }
+  toast(`${on ? 'IK' : 'Normal'} posing ${allFrames ? 'on all frames' : isMulti() ? 'on picked frames' : 'on this frame'}`); buildPanel(); changed(true);
+}
 function canvasPt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
 function distSeg(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); }
 function hitTest(m) {
-  const fr = frame(), r = cv.getBoundingClientRect(), tol = Math.max(8, 9 * W / r.width);
+  const fr = frame(), r = cv.getBoundingClientRect(), tol = Math.max(8, (lastPtr === 'touch' ? 17 : 9) * W / r.width);
   const order = fr.poses.slice();
   if (sel && sel.kind === 'fig') { const i = order.findIndex(p => p.f === sel.id); if (i >= 0) order.push(order.splice(i, 1)[0]); }
   for (let k = order.length - 1; k >= 0; k--) { const p = order[k], J = joints(p);
@@ -962,10 +1179,12 @@ function hitTest(m) {
 }
 cv.addEventListener('pointerdown', e => {
   if (playing) { stopPlay(); return; }
+  lastPtr = e.pointerType || 'mouse';
   const m = canvasPt(e), h = hitTest(m); cv.setPointerCapture(e.pointerId);
   if (!h) { if (sel) { sel = null; buildPanel(); render(); } return; }
   const newSel = h.type === 'text' ? {kind:'text', id:h.t.id} : {kind:'fig', id:h.pose.f};
   if (!sel || sel.kind !== newSel.kind || sel.id !== newSel.id) { sel = newSel; buildPanel(); }
+  if (isPhone() && document.body.dataset.tab !== 'edit') setTab('edit');
   drag = {h, start:m, last:m, snapped:false, shift:e.shiftKey};
   if (h.type === 'text') { const t = h.t, an = textAnchor(t, frame()); drag.off = [an.x - m[0], an.y - m[1]]; if (t.kind === 'narration' || h.fixed) drag = null; }
   render();
@@ -978,11 +1197,14 @@ cv.addEventListener('pointermove', e => {
   if (h.type === 'root' || h.type === 'move') { h.pose.x += m[0] - drag.last[0]; h.pose.y += m[1] - drag.last[1]; }
   else if (h.type === 'joint') {
     const p = h.pose, T = TYPES[P.figs[p.f].type], g = T.segs[h.seg], J = joints(p), pj = J[g.p];
-    const na = Math.atan2(m[1] - pj[1], m[0] - pj[0]) / D, delta = angDiff(p.a[h.seg], na);
-    p.a[h.seg] += delta; if (!(e.shiftKey || drag.shift)) for (const d of T.desc[h.seg]) p.a[d] += delta;
+    const one = e.shiftKey || drag.shift || opt.onePiece;
+    if (p.ik && !one && ikParent(T, h.seg) >= 0) solveIK(p, T, h.seg, m);
+    else { const na = Math.atan2(m[1] - pj[1], m[0] - pj[0]) / D, delta = angDiff(p.a[h.seg], na);
+      p.a[h.seg] += delta; if (!one) for (const d of T.desc[h.seg]) p.a[d] += delta; }
   } else if (h.type === 'text') {
     const t = h.t, nx = m[0] + drag.off[0], ny = m[1] + drag.off[1];
     if (t.att && findPose(fr, t.att)) { const hd = headInfo(findPose(fr, t.att)); t.x = nx - hd.x; t.y = ny - hd.y; } else { t.x = nx; t.y = ny; }
+    syncText(t, ['att', 'x', 'y']);
   }
   drag.last = m; render(); touchThumb();
 });
@@ -1005,12 +1227,12 @@ function startPlay(fromStart) {
   sel = null; buildPanel();
   const start = fromStart || cur >= P.frames.length - 1 ? 0 : cur;
   playing = {fi:start, t0:performance.now(), home:cur, tim:frameTiming(start)};
-  $('bPlay').textContent = '■ Stop'; $('playOverlay').style.display = 'block';
+  $('bPlay').innerHTML = ic('stop') + ' Stop'; $('playOverlay').style.display = 'block';
   requestAnimationFrame(playTick);
 }
 function stopPlay(keep) {
   if (!playing) return; const p = playing; playing = null;
-  $('bPlay').textContent = '▶ Play'; $('playOverlay').style.display = 'none';
+  $('bPlay').innerHTML = ic('play') + ' Play'; $('playOverlay').style.display = 'none';
   document.querySelectorAll('#strip .thumb').forEach(t => t.classList.remove('playing'));
   if (p.onEnd) p.onEnd();
   goto(keep ? p.fi : p.home);
@@ -1024,7 +1246,7 @@ function playTick(now) {
     pl.tim = frameTiming(pl.fi);
   }
   const st = playState(pl.fi, el, pl.tim, Math.random); renderFrame(ctx, st.fr, st.o);
-  $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `▶ Frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
+  $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `Playing frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
   document.querySelectorAll('#strip .thumb').forEach((t, i) => t.classList.toggle('playing', i === pl.fi));
   requestAnimationFrame(playTick);
 }
@@ -1110,15 +1332,15 @@ const fileBase = () => (P.name || 'story').replace(/[^\w\- ]+/g, '').trim() || '
 function openSaveDialog() {
   if (playing) stopPlay();
   let secs = 0; for (let i = 0; i < P.frames.length; i++) secs += frameTiming(i).dur / 1000;
-  $('modalBox').innerHTML = `<h2>💾 Save your animation</h2>
+  $('modalBox').innerHTML = `<h2>Save your animation</h2>
     <p class="hint" style="margin:0 0 6px">“${esc(P.name || 'My Story')}” · ${P.frames.length} frames · about ${Math.max(1, Math.round(secs))} seconds long</p>
-    <div class="exOpt"><span class="ic">🎞</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
+    <div class="exOpt"><span class="big">${ic('film')}</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
       <span class="act"><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
-    <div class="exOpt"><span class="ic">🎬</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.</span>
+    <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.</span>
       <span class="act"><button id="xVid">Record video</button></span></div>
-    <div class="exOpt"><span class="ic">📁</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with 📂 Open.</span>
+    <div class="exOpt"><span class="big">${ic('file')}</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with the Open button.</span>
       <span class="act"><button id="xJson">Save story file</button></span></div>
-    <div class="exOpt"><span class="ic">🖼</span><b>Picture of this frame</b><span class="d">Frame ${cur + 1} as a PNG image.</span>
+    <div class="exOpt"><span class="big">${ic('image')}</span><b>Picture of this frame</b><span class="d">Frame ${cur + 1} as a PNG image.</span>
       <span class="act"><button id="xPng">Save PNG</button></span></div>
     <div id="exProg"><div class="row" style="justify-content:space-between"><span id="exMsg">Working…</span><button id="exCancel">Cancel</button></div><div class="bar"><i id="exBar"></i></div></div>
     <p style="text-align:right;margin:10px 0 0"><button id="xClose">Close</button></p>`;
@@ -1213,19 +1435,29 @@ function buildSample() {
 }
 
 // -------------------------------------------------------------- file ops, wiring
-function syncHeader() { $('projName').value = P.name || ''; $('nFps').value = P.fps || 12; }
+function syncHeader() {
+  $('projName').value = P.name || ''; const sf = $('nFps'), v = String(P.fps || 12);
+  if (![...sf.options].some(o => o.value === v)) { sf.add(new Option(v, v)); [...sf.options].sort((a, b) => +a.value - +b.value).forEach(o => sf.appendChild(o)); }
+  sf.value = v;
+}
 function loadProject(obj) {
   if (!obj || !Array.isArray(obj.frames) || !obj.figs) throw new Error('Not a StickTales file');
   P = obj; cur = 0; sel = null; undoStack = []; redoStack = []; thumbCache.clear(); syncHeader(); buildStrip(); goto(0); autosave();
 }
-$('bNew').onclick = () => { if (!confirm('Start a new empty story? (Your current story will be replaced — save it first if you want to keep it.)')) return; snap(); P = newProject('My Story'); const d = addFigDef('stick', {name:'Stickman'}); const p = makePose(d, W / 2, 0, POSES.stand); groundPose(p); P.frames[0].poses.push(p); cur = 0; sel = null; thumbCache.clear(); syncHeader(); buildStrip(); goto(0); autosave(); };
+// a fresh story: one blank frame with only Max in it
+function startProject() {
+  P = newProject('My Story'); P.frames[0].bg = 'white';
+  const d = addFigDef('stick', {name:'Max', hat:'cap', hatColor:'#2f7df6'}); const p = makePose(d, W / 2, 0, POSES.stand); p.look = 1; groundPose(p);
+  P.frames[0].poses.push(p); cur = 0;
+}
+$('bNew').onclick = () => { if (!confirm('Start a new empty story? (Your current story will be replaced — save it first if you want to keep it.)')) return; snap(); startProject(); sel = null; thumbCache.clear(); syncHeader(); buildStrip(); goto(0); autosave(); };
 $('bSample').onclick = () => { if (!confirm('Load the example story? (Your current story will be replaced — you can Undo.)')) return; snap(); buildSample(); sel = null; thumbCache.clear(); syncHeader(); buildStrip(); goto(cur); autosave(); };
 $('bSave').onclick = openSaveDialog;
 $('bOpen').onclick = () => $('fileIn').click();
 $('fileIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(s => { try { snap(); loadProject(JSON.parse(s)); toast('Story opened'); } catch (err) { alert('Could not open that file: ' + err.message); } }); e.target.value = ''; };
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('projName').oninput = e => { P.name = e.target.value; autosave(); };
-$('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); };
+$('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); toast(`Speed: ${P.fps} frames per second`); };
 $('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
 $('cType').onchange = e => opt.type = e.target.checked;
 $('cRead').onchange = e => opt.read = e.target.checked;
@@ -1233,21 +1465,23 @@ $('cLoop').onchange = e => opt.loop = e.target.checked;
 $('cKeepText').onchange = e => opt.keepText = e.target.checked;
 $('bPlay').onclick = () => playing ? stopPlay() : startPlay();
 $('bPrev').onclick = () => goto(cur - 1); $('bNext').onclick = () => goto(cur + 1); $('bFirst').onclick = () => goto(0);
-$('bAddFrame').onclick = addFrame; $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
+$('bAddFrame').onclick = addFrame;
+$('bPick').onclick = () => { opt.pick = !opt.pick; $('bPick').classList.toggle('on', opt.pick); if (!opt.pick && isMulti()) { multi = null; refreshFrameUI(); buildPanel(); } toast(opt.pick ? 'Tap frames to pick them' : 'Picking off'); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'edit') buildPanel(); }); $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
 $('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
-$('nHold').onchange = e => { snap(); frame().hold = Math.max(1, Math.min(240, +e.target.value || 1)); changed(true); };
-$('sFx').onchange = e => { snap(); frame().fx = e.target.value; changed(true); };
+$('nHold').onchange = e => { snap(); const v = Math.max(1, Math.min(240, +e.target.value || 1)); selFrames().forEach(f => f.hold = v); changed(true); };
+$('sFx').onchange = e => { snap(); selFrames().forEach(f => f.fx = e.target.value); changed(true); };
 $('bBgAll').onclick = () => { snap(); const fr = frame(); P.frames.forEach(f => { f.bg = fr.bg; f.bgColor = fr.bgColor; }); thumbCache.clear(); changed(true); toast('Scene used on every frame'); };
-let bgSnap = false; $('bgColor').addEventListener('input', e => { if (!bgSnap) { snap(); bgSnap = true; } frame().bgColor = e.target.value; render(); touchThumb(); autosave(); }); $('bgColor').addEventListener('change', () => bgSnap = false);
-$('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>🎬 How StickTales works</h2>
+let bgSnap = false; $('bgColor').addEventListener('input', e => { if (!bgSnap) { snap(); bgSnap = true; } selFrames().forEach(f => f.bgColor = e.target.value); render(); thumbsSel(); autosave(); }); $('bgColor').addEventListener('change', () => bgSnap = false);
+$('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works</h2>
   <p>StickTales is a stick-figure animator made for <b>telling stories</b>. Every frame is a picture; play them in a row and your characters move and talk.</p>
   <ul>
   <li><b>Pose</b>: drag the <b style="color:#e3342f">red dots</b> to bend arms, legs, heads. Moving an arm moves the hand too — hold <kbd>Shift</kbd> to move just one piece. The <b style="color:#ff9a1a">orange dot</b> moves the whole character.</li>
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
-  <li><b>Frames</b>: <b>＋ Next frame</b> copies the current frame so you only change what moves. <b>✨ Smooth</b> fills in-between frames for you.</li>
+  <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
   <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. With <b>Reading time</b> on, frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
-  <li><b>Saving</b>: <b>💾 Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>📂 Open</b> to keep editing. Your work also auto-saves in this browser.</li>
+  <li><b>Saving</b>: <b>Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>Open</b> to keep editing. Your work also auto-saves in this browser.</li>
   </ul><p style="text-align:right"><button class="primary" onclick="$('modal').style.display='none'">Let's go!</button></p>`; $('modal').style.display = 'flex'; };
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
 
@@ -1265,20 +1499,24 @@ window.addEventListener('keydown', e => {
   else if (k === 'n' || k === 'enter') addFrame(); else if (k === 't') tween(); else if (k === 'o') { $('cOnion').click(); }
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
   else if (k === 'f' && sel && sel.kind === 'fig') { snap(); flipPose(findPose(frame(), sel.id)); buildPanel(); changed(false); }
-  else if (k === 'escape') { sel = null; buildPanel(); render(); }
+  else if (k === 'escape') { if (isMulti()) { multi = null; refreshFrameUI(); } sel = null; buildPanel(); render(); }
 });
 
 function fit() {
-  const st = $('stage'), aw = st.clientWidth - 24, ah = st.clientHeight - 24, s = Math.min(aw / W, ah / H);
+  const st = $('stage'), ph = isPhone(), land = matchMedia(LAND_Q).matches, pad = ph ? 12 : 24;
+  const aw = st.clientWidth - pad, ah = st.clientHeight - pad, s = ph && !land ? Math.min(aw / W, (innerHeight * .46) / H) : Math.min(aw / W, ah / H);
   cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
 }
 window.addEventListener('resize', fit);
 
 // -------------------------------------------------------------- boot
 (function boot() {
-  let saved = null; try { saved = JSON.parse(localStorage.getItem('sticktales_v1') || 'null'); } catch (e) {}
-  if (saved && saved.frames && saved.frames.length) { P = saved; cur = 0; } else buildSample();
-  buildLeft(); syncHeader(); fit(); buildStrip(); goto(cur);
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('sticktales_v2') || 'null'); } catch (e) {}
+  if (!saved) { // keep work from the older version, but not an untouched copy of the example story
+    try { const old = JSON.parse(localStorage.getItem('sticktales_v1') || 'null'); if (old && old.frames && !(old.name === 'The Big Kick' && old.frames.length === 38)) saved = old; } catch (e) {}
+  }
+  if (saved && saved.frames && saved.frames.length) { P = saved; cur = 0; } else startProject();
+  setTab('add'); hydrate(document.body); buildLeft(); syncHeader(); fit(); buildStrip(); goto(cur);
   if (document.fonts) document.fonts.ready.then(() => render());
   window.__st = {get P() { return P; }, get cur() { return cur; }, goto, render, buildSample, startPlay, stopPlay, addFigure, addText, addFrame, tween, frameTiming, layoutText, hitTest, get sel() { return sel; }, set sel(v) { sel = v; buildPanel(); render(); }};
 })();
