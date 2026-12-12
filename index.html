@@ -169,6 +169,7 @@ b .ic,kbd .ic{width:14px;height:14px}
   <label class="chk" title="Show the previous frame faintly (O)"><input type="checkbox" id="cOnion" checked> Onion skin</label>
   <label class="chk" title="Text types out letter by letter when playing"><input type="checkbox" id="cType" checked> Typewriter</label>
   <label class="chk" title="Off: the animation never stops for text. On: frames with new words wait until there's time to read them."><input type="checkbox" id="cRead"> Pause for text</label>
+  <label class="chk" title="Play the text-to-speech voices when the story plays"><input type="checkbox" id="cSpeak" checked> Voices</label>
   <div class="grow"></div>
   <button id="bHelp"><i data-ic="help"></i> Help</button>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -534,7 +535,7 @@ function updateMultiBar() {
   mb.style.display = 'block'; $('mClear').onclick = () => { multi = null; refreshFrameUI(); buildPanel(); };
 }
 let undoStack = [], redoStack = [];
-const opt = {dots:true, onion:true, type:true, read:false, loop:false, keepText:true, onePiece:false, pick:false};
+const opt = {speak:true, dots:true, onion:true, type:true, read:false, loop:false, keepText:true, onePiece:false, pick:false};
 const PHONE_Q = '(max-width:760px), (max-height:520px) and (max-width:1000px)', LAND_Q = '(max-height:520px) and (max-width:1000px) and (orientation:landscape)';
 const isPhone = () => matchMedia(PHONE_Q).matches;
 function setTab(t) { document.body.dataset.tab = t; }
@@ -835,6 +836,26 @@ function renderFrame(c, fr, o = {}) {
   if (o.overlay) { c.fillStyle = o.overlay; c.fillRect(-20, -20, W + 40, H + 40); }
   c.restore();
 }
+// -------------------------------------------------------------- text to speech (the browser's built-in voices)
+const hasTTS = 'speechSynthesis' in window;
+const voiceList = () => hasTTS ? speechSynthesis.getVoices() : [];
+if (hasTTS) speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { if (sel && sel.kind === 'text') buildPanel(); });
+function speakText(t, force) {
+  if (!hasTTS || (!opt.speak && !force) || !t.text.trim()) return;
+  const u = new SpeechSynthesisUtterance(t.text.replace(/\s*\n\s*/g, '. '));
+  const v = t.voice && voiceList().find(x => x.name === t.voice); if (v) u.voice = v;
+  u.pitch = t.pitch || 1; u.rate = t.rate || 1; speechSynthesis.speak(u);
+}
+// speak the read-aloud texts that are new in frame fi (compared with the frame shown just before it)
+function speakFrame(fi, prevFi) {
+  const fr = P.frames[fi], prev = prevFi == null ? null : P.frames[prevFi];
+  for (const t of fr.texts) if (t.tts && !(prev && prev.texts.some(q => q.id === t.id && q.text === t.text))) speakText(t);
+}
+const hushTTS = () => { if (hasTTS) speechSynthesis.cancel(); };
+// a bubble that carries on over several frames is one line: its voice settings change everywhere it appears
+function setTTS(t, fields) { for (const f of P.frames) for (const x of f.texts) if (x.id === t.id && x !== t) for (const k of fields) { if (t[k] === undefined) delete x[k]; else x[k] = t[k]; } thumbsAll(); autosave(); }
+function ttsAll(on) { snap(); let n = 0; for (const f of P.frames) for (const t of f.texts) { t.tts = on; n++; } toast(on ? `All ${n} texts will be read aloud` : 'Read-aloud turned off for all texts'); buildPanel(); render(); autosave(); }
+
 function drawHandles(c, fr) {
   c.save();
   for (const p of fr.poses) {
@@ -854,6 +875,10 @@ function drawHandles(c, fr) {
     }
     c.globalAlpha = 1;
   }
+  for (const L of lastLayouts) if (L.t.tts) { const x = Math.min(W - 14, L.x1 + 2), y = Math.max(14, L.y0 + 2);
+    c.fillStyle = '#ff7a1a'; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.fillStyle = '#fff';
+    c.beginPath(); c.moveTo(x - 6, y - 3); c.lineTo(x - 3, y - 3); c.lineTo(x + 1, y - 7); c.lineTo(x + 1, y + 7); c.lineTo(x - 3, y + 3); c.lineTo(x - 6, y + 3); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.arc(x + 2, y, 4.5, -.9, .9); c.stroke(); }
   c.restore();
 }
 let playing = null;
@@ -1149,6 +1174,12 @@ function buildPanel() {
     h += `<div class="row"><span class="lbl">Size</span><input type="range" id="pSize" min="12" max="48" value="${t.size || 22}"></div>
       <div class="row"><span class="lbl">Text color</span><input type="color" id="pTColor" value="${t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555555'}[t.kind] || '#1b1b1b')}">
       ${t.kind !== 'sfx' ? `<span class="lbl" style="width:auto;margin-left:8px">Fill</span><input type="color" id="pFill" value="${(t.fill && t.fill[0] === '#') ? t.fill : ({caption:'#fff4c2', narration:'#0a0a0e', title:'#111111'}[t.kind] || '#ffffff')}">` : ''}</div>
+      <h3>Text to speech</h3>${hasTTS ? `<label class="chk" style="margin:4px 0"><input type="checkbox" id="pTts" ${t.tts ? 'checked' : ''}> Read this text aloud</label>
+      <div class="row"><span class="lbl">Voice</span><select id="pVoice"><option value="">Default voice</option>${voiceList().map(v => `<option value="${esc(v.name)}"${t.voice === v.name ? ' selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))} (${esc(v.lang)})</option>`).join('')}</select></div>
+      <div class="row"><span class="lbl">Pitch</span><input type="range" id="pPitch" min="0.3" max="2" step="0.1" value="${t.pitch || 1}"></div>
+      <div class="row"><span class="lbl">Speed</span><input type="range" id="pRate" min="0.5" max="2" step="0.1" value="${t.rate || 1}"></div>
+      <div class="ikrow"><button id="pHear"><i data-ic="play"></i> Hear it</button></div>
+      <div class="ikrow"><button id="ttsAllOn">Read ALL aloud</button><button id="ttsAllOff">ALL silent</button></div>` : '<p class="hint">This browser has no text-to-speech voices.</p>'}
       <h3>Actions</h3><div class="grid2"><button id="aTCopy" title="Ctrl+C"><i data-ic="clip"></i> Copy</button><button id="aTPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste</button><button id="aTDup"><i data-ic="copy"></i> Duplicate</button><button id="aTNext"><i data-ic="cutafter"></i> Remove after this</button>
       <button id="aTDel" class="danger"><i data-ic="x"></i> ${isMulti() ? 'Picked frames' : 'This frame'}</button><button id="aTDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
       <p class="hint">Drag the bubble on the stage to move it. Bubbles with a speaker follow that character around. Press <kbd>Next frame</kbd> to keep talking — the text stays until you remove it.</p>`;
@@ -1163,6 +1194,14 @@ function buildPanel() {
     $('aTDup').onclick = duplicateSel;
     $('aTCopy').onclick = () => { const s2 = copySelText(false); if (s2 != null && navigator.clipboard) navigator.clipboard.writeText(s2).catch(() => {}); };
     $('aTPaste').onclick = pasteButton;
+    if ($('pTts')) {
+      $('pTts').onchange = e => { snap(); t.tts = e.target.checked; setTTS(t, ['tts']); render(); if (t.tts) speakText(t, true); toast(t.tts ? 'This text will be read aloud' : 'This text is silent now'); };
+      $('pVoice').onchange = e => { snap(); t.voice = e.target.value || undefined; setTTS(t, ['voice']); hushTTS(); speakText(t, true); };
+      $('pPitch').onchange = e => { snap(); t.pitch = +e.target.value; setTTS(t, ['pitch']); hushTTS(); speakText(t, true); };
+      $('pRate').onchange = e => { snap(); t.rate = +e.target.value; setTTS(t, ['rate']); hushTTS(); speakText(t, true); };
+      $('pHear').onclick = () => { hushTTS(); speakText(t, true); };
+      $('ttsAllOn').onclick = () => ttsAll(true); $('ttsAllOff').onclick = () => ttsAll(false);
+    }
     $('aTNext').onclick = () => { snap(); let n = 0; for (let i = cur + 1; i < P.frames.length; i++) { const f = P.frames[i], k = f.texts.length; f.texts = f.texts.filter(x => x.id !== t.id); n += k - f.texts.length; } toast(n ? `Removed from ${n} later frame${n > 1 ? 's' : ''}` : 'Not in later frames'); changed(true); };
     $('aTDel').onclick = deleteSel;
     $('aTDelAll').onclick = () => { snap(); for (const f of P.frames) f.texts = f.texts.filter(x => x.id !== t.id); sel = null; buildPanel(); changed(true); };
@@ -1172,6 +1211,7 @@ function buildPanel() {
   const cast = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
   el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}"><span data-pv="${d.id}"></span>${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
     ${fr.texts.map(t => `<button data-txt="${t.id}"><span data-tk="${t.kind}" data-w="24" data-h="17"></span>${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
+    ${hasTTS ? '<h3>Text to speech, every text</h3><div class="ikrow"><button id="ovTtsOn">Read all aloud</button><button id="ovTtsOff">All silent</button></div>' : ''}
     <div class="ikrow"><button id="ovPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste text${clipText ? ': “' + esc(clipText.text.split('\n')[0].slice(0, 18)) + '”' : ''}</button></div>
     <h3>Posing mode, every character</h3>
     <div class="ikrow"><button id="ikEvOff">Normal on all frames</button><button id="ikEvOn">IK on all frames</button></div>
@@ -1188,6 +1228,7 @@ function buildPanel() {
     <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Alt</kbd>+drag resize · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
   $('ovPaste').onclick = pasteButton;
+  if ($('ovTtsOn')) { $('ovTtsOn').onclick = () => ttsAll(true); $('ovTtsOff').onclick = () => ttsAll(false); }
   $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
   el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
   el.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => { sel = {kind:'text', id:b.dataset.txt}; buildPanel(); render(); });
@@ -1368,6 +1409,7 @@ function startPlay(fromStart, allFrames) {
   const list = !allFrames && isMulti() ? P.frames.map((f, i) => multi.has(f.id) ? i : -1).filter(i => i >= 0) : P.frames.map((f, i) => i);
   let k = list.indexOf(cur); if (fromStart || k < 0 || k >= list.length - 1) k = 0;
   playing = {list, k, fi:list[k], t0:performance.now(), home:cur, tim:frameTiming(list[k]), part:list.length < P.frames.length};
+  hushTTS(); speakFrame(list[k], null);
   $('bPlay').innerHTML = ic('stop') + ' Stop'; $('playOverlay').style.display = 'block';
   requestAnimationFrame(playTick);
 }
@@ -1376,6 +1418,7 @@ function stopPlay(keep) {
   $('bPlay').innerHTML = ic('play') + ' Play'; $('playOverlay').style.display = 'none';
   document.querySelectorAll('#strip .thumb').forEach(t => t.classList.remove('playing'));
   if (p.onEnd) p.onEnd();
+  hushTTS();
   goto(keep ? p.fi : p.home);
 }
 function playTick(now) {
@@ -1384,7 +1427,7 @@ function playTick(now) {
   while (el >= pl.tim.dur) {
     pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.k++;
     if (pl.k >= pl.list.length) { if (opt.loop && !pl.rec) { pl.k = 0; pl.laps = (pl.laps || 0) + 1; } else { stopPlay(); return; } }
-    pl.fi = pl.list[pl.k]; pl.tim = frameTiming(pl.fi);
+    const was = pl.fi; pl.fi = pl.list[pl.k]; pl.tim = frameTiming(pl.fi); speakFrame(pl.fi, was);
   }
   const st = playState(pl.fi, el, pl.tim, Math.random); renderFrame(ctx, st.fr, st.o);
   $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `${opt.loop ? 'Looping' : 'Playing'}${pl.part ? ` picked frames (${pl.k + 1} of ${pl.list.length})` : ''}: frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
@@ -1486,7 +1529,7 @@ function openSaveDialog() {
     <p class="hint" style="margin:0 0 6px">“${esc(P.name || 'My Story')}” · ${P.frames.length} frames · about ${Math.max(1, Math.round(secs))} seconds long</p>
     <div class="exOpt"><span class="big">${ic('film')}</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
       <span class="act"><select id="gifLoop"><option value="1">Loop forever</option><option value="0">Play once</option></select><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
-    <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.</span>
+    <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s. Text-to-speech voices can't be recorded into the file.</span>
       <span class="act"><button id="xVid">Record video</button></span></div>
     <div class="exOpt"><span class="big">${ic('file')}</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with the Open button.</span>
       <span class="act"><button id="xJson">Save story file</button></span></div>
@@ -1615,6 +1658,7 @@ $('projName').oninput = e => { P.name = e.target.value; autosave(); };
 $('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); toast(`Speed: ${P.fps} frames per second`); };
 $('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
 $('cType').onchange = e => opt.type = e.target.checked;
+$('cSpeak').onchange = e => { opt.speak = e.target.checked; if (!opt.speak) hushTTS(); toast(opt.speak ? 'Voices on' : 'Voices muted'); };
 $('cRead').onchange = e => { opt.read = P.read = e.target.checked; autosave(); toast(opt.read ? 'Frames with new text now wait so it can be read' : 'The animation no longer stops for text'); };
 function setLoop(on) { opt.loop = P.loop = !!on; $('bLoop').classList.toggle('on', opt.loop); autosave(); }
 $('bLoop').onclick = () => { setLoop(!opt.loop); toast(opt.loop ? (isMulti() ? `Loop on: the ${multi.size} picked frames repeat` : 'Loop on: the story repeats') : 'Loop off'); };
@@ -1637,6 +1681,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
+  <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them.</li>
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
@@ -1648,12 +1693,12 @@ $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.displa
 // -------------------------------------------------------------- Render viewer: the finished animation, no dots
 const rvc = $('rv').getContext('2d'); let rv = null;
 function fitRender() { const k = Math.min(innerWidth * .96 / W, (innerHeight - 76) / H); $('rv').style.width = Math.floor(W * k) + 'px'; $('rv').style.height = Math.floor(H * k) + 'px'; }
-function rvReset(now) { rv.k = 0; rv.t0 = now; rv.el = 0; rv.tim = frameTiming(0); rv.done = false; rv.paused = false; }
+function rvReset(now) { rv.k = 0; rv.t0 = now; rv.el = 0; rv.tim = frameTiming(0); rv.done = false; rv.paused = false; hushTTS(); speakFrame(0, null); }
 function openRender() {
   if (playing) stopPlay(); $('render').style.display = 'flex'; fitRender();
   rv = {}; rvReset(performance.now()); rvUI(); requestAnimationFrame(rvTick);
 }
-function closeRender() { rv = null; $('render').style.display = 'none'; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
+function closeRender() { hushTTS(); rv = null; $('render').style.display = 'none'; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
 function rvUI() {
   if (!rv) return;
   $('rPlay').innerHTML = rv.done ? ic('first') + ' Replay' : rv.paused ? ic('play') + ' Play' : ic('stop') + ' Pause';
@@ -1664,9 +1709,9 @@ function rvTick(now) {
   if (!rv.paused && !rv.done) {
     let el = now - rv.t0;
     while (el >= rv.tim.dur) {
-      rv.t0 += rv.tim.dur; el -= rv.tim.dur; rv.k++;
+      rv.t0 += rv.tim.dur; el -= rv.tim.dur; const was = rv.k; rv.k++;
       if (rv.k >= P.frames.length) { if (opt.loop) rv.k = 0; else { rv.k = P.frames.length - 1; rv.tim = frameTiming(rv.k); el = rv.tim.dur - 1; rv.done = true; rvUI(); break; } }
-      rv.tim = frameTiming(rv.k);
+      rv.tim = frameTiming(rv.k); speakFrame(rv.k, was);
     }
     rv.el = el;
   }
@@ -1675,7 +1720,7 @@ function rvTick(now) {
   requestAnimationFrame(rvTick);
 }
 function rvToggle() { if (!rv) return; const now = performance.now();
-  if (rv.done) rvReset(now); else if (rv.paused) { rv.paused = false; rv.t0 = now - rv.el; } else rv.paused = true; rvUI(); }
+  if (rv.done) rvReset(now); else if (rv.paused) { rv.paused = false; rv.t0 = now - rv.el; if (hasTTS) speechSynthesis.resume(); } else { rv.paused = true; if (hasTTS) speechSynthesis.pause(); } rvUI(); }
 $('bRender').onclick = openRender;
 $('rPlay').onclick = rvToggle; $('rv').onclick = rvToggle;
 $('rRestart').onclick = () => { if (rv) { rvReset(performance.now()); rvUI(); } };
