@@ -840,18 +840,43 @@ function renderFrame(c, fr, o = {}) {
 const hasTTS = 'speechSynthesis' in window;
 const voiceList = () => hasTTS ? speechSynthesis.getVoices() : [];
 if (hasTTS) speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { if (sel && sel.kind === 'text') buildPanel(); });
+// fast on-device voices first: online voices (like Chrome's "Google ..." ones) wait for the internet before speaking
+function defaultVoice() {
+  const vs = voiceList(), lang = (navigator.language || 'en').slice(0, 2);
+  return vs.find(v => v.localService && v.default) || vs.find(v => v.localService && v.lang.startsWith(lang)) || vs.find(v => v.localService) || null;
+}
+function makeUtt(t) {
+  const u = new SpeechSynthesisUtterance(t.text.replace(/\s*\n\s*/g, '. '));
+  const v = (t.voice && voiceList().find(x => x.name === t.voice)) || defaultVoice(); if (v) { u.voice = v; u.lang = v.lang; }
+  u.pitch = t.pitch || 1; u.rate = t.rate || 1; return u;
+}
+// our own queue, one line at a time, so lines that have left the screen can be dropped instead of piling up
+let ttsQ = [], ttsCur = null, ttsWarm = false;
+function ttsPump() {
+  if (ttsCur || !ttsQ.length) return;
+  const it = ttsQ.shift(); ttsCur = it; const u = makeUtt(it.t);
+  u.onend = u.onerror = () => { if (ttsCur === it) { ttsCur = null; ttsPump(); } };
+  speechSynthesis.speak(u);
+}
 function speakText(t, force) {
   if (!hasTTS || (!opt.speak && !force) || !t.text.trim()) return;
-  const u = new SpeechSynthesisUtterance(t.text.replace(/\s*\n\s*/g, '. '));
-  const v = t.voice && voiceList().find(x => x.name === t.voice); if (v) u.voice = v;
-  u.pitch = t.pitch || 1; u.rate = t.rate || 1; speechSynthesis.speak(u);
+  ttsQ.push({id:t.id, t}); ttsPump();
+}
+function ttsKeepOnly(ids) { // forget lines whose bubble is gone; cut off the one being spoken if it's gone too
+  ttsQ = ttsQ.filter(i => ids.has(i.id));
+  if (ttsCur && !ids.has(ttsCur.id)) { ttsCur = null; speechSynthesis.cancel(); ttsPump(); }
 }
 // speak the read-aloud texts that are new in frame fi (compared with the frame shown just before it)
 function speakFrame(fi, prevFi) {
+  if (!hasTTS) return;
   const fr = P.frames[fi], prev = prevFi == null ? null : P.frames[prevFi];
+  ttsKeepOnly(new Set(fr.texts.map(t => t.id)));
   for (const t of fr.texts) if (t.tts && !(prev && prev.texts.some(q => q.id === t.id && q.text === t.text))) speakText(t);
 }
-const hushTTS = () => { if (hasTTS) speechSynthesis.cancel(); };
+const hushTTS = () => { if (!hasTTS) return; ttsQ = []; ttsCur = null; speechSynthesis.cancel(); };
+// the first utterance of a page is slow while the voice engine loads, so load it quietly on the first click or key
+function warmTTS() { if (ttsWarm || !hasTTS) return; ttsWarm = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; const v = defaultVoice(); if (v) u.voice = v; speechSynthesis.speak(u); }
+addEventListener('pointerdown', warmTTS, {once:true, capture:true}); addEventListener('keydown', warmTTS, {once:true, capture:true});
 // a bubble that carries on over several frames is one line: its voice settings change everywhere it appears
 function setTTS(t, fields) { for (const f of P.frames) for (const x of f.texts) if (x.id === t.id && x !== t) for (const k of fields) { if (t[k] === undefined) delete x[k]; else x[k] = t[k]; } thumbsAll(); autosave(); }
 function ttsAll(on) { snap(); let n = 0; for (const f of P.frames) for (const t of f.texts) { t.tts = on; n++; } toast(on ? `All ${n} texts will be read aloud` : 'Read-aloud turned off for all texts'); buildPanel(); render(); autosave(); }
@@ -1175,7 +1200,7 @@ function buildPanel() {
       <div class="row"><span class="lbl">Text color</span><input type="color" id="pTColor" value="${t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555555'}[t.kind] || '#1b1b1b')}">
       ${t.kind !== 'sfx' ? `<span class="lbl" style="width:auto;margin-left:8px">Fill</span><input type="color" id="pFill" value="${(t.fill && t.fill[0] === '#') ? t.fill : ({caption:'#fff4c2', narration:'#0a0a0e', title:'#111111'}[t.kind] || '#ffffff')}">` : ''}</div>
       <h3>Text to speech</h3>${hasTTS ? `<label class="chk" style="margin:4px 0"><input type="checkbox" id="pTts" ${t.tts ? 'checked' : ''}> Read this text aloud</label>
-      <div class="row"><span class="lbl">Voice</span><select id="pVoice"><option value="">Default voice</option>${voiceList().map(v => `<option value="${esc(v.name)}"${t.voice === v.name ? ' selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))} (${esc(v.lang)})</option>`).join('')}</select></div>
+      <div class="row"><span class="lbl">Voice</span><select id="pVoice"><option value="">Default (fast)</option>${voiceList().map(v => `<option value="${esc(v.name)}"${t.voice === v.name ? ' selected' : ''}>${esc(v.name.replace(/^Microsoft |^Google /, ''))} (${esc(v.lang)})${v.localService ? '' : ' · online, slower'}</option>`).join('')}</select></div>
       <div class="row"><span class="lbl">Pitch</span><input type="range" id="pPitch" min="0.3" max="2" step="0.1" value="${t.pitch || 1}"></div>
       <div class="row"><span class="lbl">Speed</span><input type="range" id="pRate" min="0.5" max="2" step="0.1" value="${t.rate || 1}"></div>
       <div class="ikrow"><button id="pHear"><i data-ic="play"></i> Hear it</button></div>
