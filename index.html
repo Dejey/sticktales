@@ -220,7 +220,7 @@ b .ic,kbd .ic{width:14px;height:14px}
     <label class="chk" title="How many ticks this frame stays on screen">Hold <input type="number" id="nHold" min="1" max="240" value="1"></label>
     <label class="chk">Effect <select id="sFx">
       <option value="none">none</option><option value="shake">shake</option><option value="flash">flash</option>
-      <option value="fadein">fade in</option><option value="fadeout">fade out</option></select></label>
+      <option value="fadein">fade in</option><option value="fadeout">fade out</option><option value="impact">impact frame</option></select></label>
   </div>
   <div id="strip"></div>
 </footer>
@@ -794,15 +794,43 @@ function drawText(c, L, reveal, age) {
 
 // -------------------------------------------------------------- frame rendering
 let lastLayouts = [];
+// impact frame: everything that isn't background becomes a solid silhouette, flashing white / black / red,
+// with speed lines bursting from the hit. Text is drawn on top in the same two colours so it stays readable.
+const impTmp = [document.createElement('canvas'), document.createElement('canvas')];
+function impColors(ph) { return {bg:[[255, 255, 255], [0, 0, 0], [214, 30, 40]][ph % 3], fg:[[0, 0, 0], [255, 255, 255], [0, 0, 0]][ph % 3]}; }
+function tmpCtx(i, cw, ch) { const t = impTmp[i]; if (t.width !== cw || t.height !== ch) { t.width = cw; t.height = ch; } const g = t.getContext('2d', {willReadFrequently:true}); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); return g; }
+function impactSilhouette(c, fr, o) {
+  const cw = c.canvas.width, ch = c.canvas.height, sc = o.scale || 1, {bg, fg} = impColors(o.impact.phase);
+  const g = tmpCtx(0, cw, ch); g.scale(sc, sc); if (o.shake) g.translate(o.shake[0], o.shake[1]); drawBg(g, fr); // the background alone, to compare against
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  const img = c.getImageData(0, 0, cw, ch), d = img.data, e = g.getImageData(0, 0, cw, ch).data;
+  for (let i = 0; i < d.length; i += 4) { const v = Math.abs(d[i] - e[i]) + Math.abs(d[i + 1] - e[i + 1]) + Math.abs(d[i + 2] - e[i + 2]) > 45 ? fg : bg; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255; }
+  c.putImageData(img, 0, 0);
+  let seed = o.impact.phase * 7919 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cx = o.impact.cx * sc, cy = o.impact.cy * sc, diag = Math.hypot(cw, ch), far = diag * 1.2;
+  c.fillStyle = `rgb(${fg.join(',')})`;
+  for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, w = .004 + rnd() * .014, r0 = (.22 + rnd() * .3) * diag;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a - w) * far, cy + Math.sin(a - w) * far); c.lineTo(cx + Math.cos(a + w) * far, cy + Math.sin(a + w) * far); c.fill(); }
+  c.restore();
+}
+function impactText(c, o, drawAll) { // draw the text off to the side, turn it two-tone, then lay it on top
+  const cw = c.canvas.width, ch = c.canvas.height, sc = o.scale || 1, {bg, fg} = impColors(o.impact.phase);
+  const g = tmpCtx(1, cw, ch); g.scale(sc, sc); if (o.shake) g.translate(o.shake[0], o.shake[1]); drawAll(g);
+  const img = g.getImageData(0, 0, cw, ch), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const v = d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114 < 140 ? fg : bg; d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; }
+  g.putImageData(img, 0, 0); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(impTmp[1], 0, 0); c.restore();
+}
 function renderFrame(c, fr, o = {}) {
   c.save(); if (o.scale) c.scale(o.scale, o.scale);
   if (o.shake) c.translate(o.shake[0], o.shake[1]);
   drawBg(c, fr);
   if (o.onion) for (const p of o.onion.poses) if (P.figs[p.f]) drawFigure(c, p, .2);
   for (const p of fr.poses) drawFigure(c, p);
+  if (o.impact) impactSilhouette(c, fr, o);
   const lays = fr.texts.map(t => layoutText(t, fr));
   const order = lays.slice().sort((a, b) => (a.t.kind === 'title') - (b.t.kind === 'title'));
-  for (const L of order) drawText(c, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null);
+  const drawTexts = g => { for (const L of order) drawText(g, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null); };
+  if (o.impact) impactText(c, o, drawTexts); else drawTexts(c);
   if (o.layouts) lastLayouts = lays;
   if (o.overlay) { c.fillStyle = o.overlay; c.fillRect(-20, -20, W + 40, H + 40); }
   c.restore();
@@ -1157,7 +1185,7 @@ function buildPanel() {
       <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out and the story waits so people can read it.</li>
     </ol>
     <h3>Shortcuts</h3>
-    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Alt</kbd>+drag resize · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
   $('ovPaste').onclick = pasteButton;
   $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
@@ -1277,14 +1305,34 @@ cv.addEventListener('pointerdown', e => {
   if (!sel || sel.kind !== newSel.kind || sel.id !== newSel.id) { sel = newSel; buildPanel(); }
   if (isPhone() && document.body.dataset.tab !== 'edit') setTab('edit');
   drag = {h, start:m, last:m, snapped:false, shift:e.shiftKey};
-  if (h.type === 'text') { const t = h.t, an = textAnchor(t, frame()); drag.off = [an.x - m[0], an.y - m[1]]; if (t.kind === 'narration' || h.fixed) drag = null; }
+  if (h.type === 'text') { const t = h.t, an = textAnchor(t, frame()); drag.off = [an.x - m[0], an.y - m[1]]; if (!e.altKey && (t.kind === 'narration' || h.fixed)) drag = null; }
+  if (e.altKey && drag) { // Alt + drag = resize
+    e.preventDefault(); drag.resize = true;
+    if (h.type === 'text') { const L = lastLayouts.find(l => l.t.id === h.t.id); drag.center = L ? [L.cx, L.cy] : m; drag.size0 = h.t.size || 22; }
+    else { const def = P.figs[h.pose.f], bb = figBox(h.pose); drag.center = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]; drag.scale0 = def.scale;
+      drag.feet = []; for (const f of P.frames) { const p = findPose(f, def.id); if (p) drag.feet.push([p, figBottom(p)]); } }
+    drag.d0 = Math.max(14, Math.hypot(m[0] - drag.center[0], m[1] - drag.center[1]));
+  }
   render();
 });
+// bounding box and lowest point of a figure, used for resizing
+function figBox(p) { const J = joints(p), hd = headInfo(p, J); let x0 = hd.x - hd.r, y0 = hd.y - hd.r, x1 = hd.x + hd.r, y1 = hd.y + hd.r; for (const j of J) { x0 = Math.min(x0, j[0]); y0 = Math.min(y0, j[1]); x1 = Math.max(x1, j[0]); y1 = Math.max(y1, j[1]); } return [x0, y0, x1, y1]; }
+function figBottom(p) { const def = P.figs[p.f], T = TYPES[def.type], J = joints(p);
+  if (T.kind === 'prop') return T.center ? J[0][1] + T.segs[0].len * def.scale : J[0][1];
+  let y = -1e9; for (const j of J) y = Math.max(y, j[1]); return y + def.thick * def.scale / 2; }
 cv.addEventListener('pointermove', e => {
   const m = canvasPt(e);
-  if (!drag) { const h = playing ? null : hitTest(m); cv.style.cursor = !h ? 'default' : h.type === 'joint' ? 'crosshair' : h.type === 'text' ? (h.fixed ? 'pointer' : 'grab') : 'move'; return; }
+  if (!drag) { const h = playing ? null : hitTest(m); cv.style.cursor = !h ? 'default' : e.altKey ? 'nwse-resize' : h.type === 'joint' ? 'crosshair' : h.type === 'text' ? (h.fixed ? 'pointer' : 'grab') : 'move'; return; }
   if (!drag.snapped) { if (Math.hypot(m[0] - drag.start[0], m[1] - drag.start[1]) < 2) return; snap(); drag.snapped = true; }
   const h = drag.h, fr = frame();
+  if (drag.resize) {
+    const k = Math.hypot(m[0] - drag.center[0], m[1] - drag.center[1]) / drag.d0;
+    if (h.type === 'text') { h.t.size = Math.max(10, Math.min(80, Math.round(drag.size0 * k))); syncText(h.t, ['size']); $('playOverlay').textContent = 'Text size ' + h.t.size; }
+    else { const def = P.figs[h.pose.f]; def.scale = Math.max(.2, Math.min(4, Math.round(drag.scale0 * k * 100) / 100));
+      for (const [p, b] of drag.feet) p.y += b - figBottom(p); // keep feet where they were, on every frame
+      $('playOverlay').textContent = `${def.name} size ${Math.round(def.scale * 100)}%`; thumbsAll(); }
+    $('playOverlay').style.display = 'block'; drag.last = m; render(); touchThumb(); return;
+  }
   if (h.type === 'root' || h.type === 'move') { h.pose.x += m[0] - drag.last[0]; h.pose.y += m[1] - drag.last[1]; }
   else if (h.type === 'joint') {
     const p = h.pose, T = TYPES[P.figs[p.f].type], g = T.segs[h.seg], J = joints(p), pj = J[g.p];
@@ -1299,7 +1347,8 @@ cv.addEventListener('pointermove', e => {
   }
   drag.last = m; render(); touchThumb();
 });
-const endDrag = () => { if (drag && drag.snapped) autosave(); drag = null; };
+const endDrag = () => { if (drag && drag.resize) { $('playOverlay').style.display = 'none'; if (drag.snapped) buildPanel(); } if (drag && drag.snapped) autosave(); drag = null; };
+window.addEventListener('keyup', e => { if (e.key === 'Alt') e.preventDefault(); }); // stop Alt from jumping to the browser menu
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 cv.addEventListener('dblclick', e => { const h = hitTest(canvasPt(e)); if (h && h.type === 'text') { sel = {kind:'text', id:h.t.id}; buildPanel(); const ta = $('pText'); if (ta) { ta.focus(); ta.select(); } } });
 
@@ -1354,11 +1403,17 @@ function playState(fi, el, tim, rand) {
   }
   let shake = null, overlay = null;
   if (fr.fx === 'shake') { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
+  let impact = null;
+  if (fr.fx === 'impact') {
+    const hit = fr.texts.find(t => t.kind === 'sfx') || fr.texts.find(t => t.kind === 'shout'), a = hit ? textAnchor(hit, fr) : {x:W / 2, y:H / 2};
+    impact = {phase:Math.floor(el / 75), cx:a.x, cy:a.y}; key.push('i' + impact.phase);
+    const k = 4 + Math.max(0, 1 - el / 450) * 12; shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k];
+  }
   if (fr.fx === 'flash' && el < 260) overlay = `rgba(255,255,255,${(1 - el / 260).toFixed(2)})`;
   if (fr.fx === 'fadein' && el < 650) overlay = `rgba(0,0,0,${(1 - el / 650).toFixed(2)})`;
   if (fr.fx === 'fadeout') overlay = `rgba(0,0,0,${Math.min(1, el / tim.dur).toFixed(2)})`;
   key.push(overlay || '', shake ? shake.map(v => v.toFixed(1)).join(',') : '');
-  return {fr, o:{reveal, age, shake, overlay}, key:key.join('|')};
+  return {fr, o:{reveal, age, shake, overlay, impact}, key:key.join('|')};
 }
 
 // -------------------------------------------------------------- animated GIF export (built-in encoder)
@@ -1578,13 +1633,14 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <p>StickTales is a stick-figure animator made for <b>telling stories</b>. Every frame is a picture; play them in a row and your characters move and talk.</p>
   <ul>
   <li><b>Pose</b>: drag the <b style="color:#e3342f">red dots</b> to bend arms, legs, heads. Moving an arm moves the hand too — hold <kbd>Shift</kbd> to move just one piece. The <b style="color:#ff9a1a">orange dot</b> moves the whole character.</li>
+  <li><b>Resize</b>: hold <kbd>Alt</kbd> and drag a character, prop or text bubble. Drag away to grow, toward it to shrink. Characters keep their feet on the ground.</li>
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
-  <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. The animation never stops for text unless you tick <b>Pause for text</b>. Then frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
+  <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. The animation never stops for text unless you tick <b>Pause for text</b>. Then frames with new words wait until there's been time to read them. Effects add a shake, flash, fade, or an <b>impact frame</b>: a split-second anime-style hit where everything turns into flashing black, white and red silhouettes with speed lines. Put a Sound FX on that frame and the lines burst from it.</li>
   <li><b>Saving</b>: <b>Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>Open</b> to keep editing. Your work also auto-saves in this browser.</li>
   </ul><p style="text-align:right"><button class="primary" onclick="$('modal').style.display='none'">Let's go!</button></p>`; $('modal').style.display = 'flex'; };
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
