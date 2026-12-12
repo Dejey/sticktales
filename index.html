@@ -100,6 +100,13 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px
 h3 canvas{vertical-align:middle;margin-right:4px}
 b .ic,kbd .ic{width:14px;height:14px}
 #tabs{display:none}
+#render{position:fixed;inset:0;background:#0b0b0e;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:40}
+#rv{display:block;border-radius:4px;box-shadow:0 10px 50px rgba(0,0,0,.6);cursor:pointer}
+.rbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;padding:0 10px}
+.rbar button{background:#22222a;color:#eee;border-color:#3a3a46}
+.rbar button:hover{background:#30303a;border-color:var(--accent)}
+.rbar button.on{background:#3a2a1c;border-color:var(--accent);color:#ffb27a}
+#rInfo{color:#9a9aa8;font-size:12.5px;min-width:120px;text-align:center}
 .ikrow{display:flex;gap:5px;margin:4px 0}
 .ikrow button{flex:1}
 #toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#2b2622;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
@@ -187,12 +194,14 @@ b .ic,kbd .ic{width:14px;height:14px}
     <button id="bFirst" title="First frame (Home)"><i data-ic="first"></i></button>
     <button id="bPrev" title="Previous frame (←)"><i data-ic="prev"></i></button>
     <button id="bPlay" class="primary" title="Play / stop (Space)" style="min-width:86px"><i data-ic="play"></i> Play</button>
+    <button id="bLoop" title="Loop: play over and over (L). Pick several frames first to loop just those."><i data-ic="loop"></i> Loop</button>
+    <button id="bRender" class="primary" title="Watch the finished animation full-size with no dots (R)"><i data-ic="screen"></i> Render</button>
+    <button id="bDots" class="on" title="Show or hide the joint dots while editing (H)"><i data-ic="eye"></i> Dots</button>
     <button id="bNext" title="Next frame (→)"><i data-ic="next"></i></button>
     <span id="frameLbl">1 / 1</span>
     <label class="chk" title="Frames per second: more = faster and smoother. Each frame lasts 1/FPS seconds (times its Hold).">FPS <select id="nFps">
       <option value="4">4 (slow)</option><option value="6">6</option><option value="8">8</option><option value="10">10</option><option value="12">12</option>
       <option value="15">15</option><option value="18">18</option><option value="20">20</option><option value="24">24 (film)</option><option value="30">30</option><option value="60">60 (fast)</option></select></label>
-    <label class="chk"><input type="checkbox" id="cLoop"> Loop</label>
     <div class="sep"></div>
     <button id="bAddFrame" class="primary" title="Copy this frame to a new frame after it (N)"><i data-ic="plus"></i> Next frame</button>
     <label class="chk" title="New frames keep this frame's text"><input type="checkbox" id="cKeepText" checked> keep text</label>
@@ -216,6 +225,17 @@ b .ic,kbd .ic{width:14px;height:14px}
   <button data-tab="scene"><i data-ic="image"></i><span>Scene</span></button>
   <button data-tab="edit"><i data-ic="pencil"></i><span>Edit</span></button>
 </nav>
+</div>
+<div id="render">
+  <canvas id="rv" width="960" height="540"></canvas>
+  <div class="rbar">
+    <button id="rPlay"><i data-ic="stop"></i> Pause</button>
+    <button id="rRestart"><i data-ic="first"></i> Restart</button>
+    <button id="rLoop"><i data-ic="loop"></i> Loop</button>
+    <span id="rInfo"></span>
+    <button id="rFull"><i data-ic="full"></i> Full screen</button>
+    <button id="rClose"><i data-ic="x"></i> Close</button>
+  </div>
 </div>
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
@@ -491,7 +511,7 @@ function updateMultiBar() {
   mb.style.display = 'block'; $('mClear').onclick = () => { multi = null; refreshFrameUI(); buildPanel(); };
 }
 let undoStack = [], redoStack = [];
-const opt = {onion:true, type:true, read:true, loop:false, keepText:true, onePiece:false, pick:false};
+const opt = {dots:true, onion:true, type:true, read:true, loop:false, keepText:true, onePiece:false, pick:false};
 const PHONE_Q = '(max-width:760px), (max-height:520px) and (max-width:1000px)', LAND_Q = '(max-height:520px) and (max-width:1000px) and (orientation:landscape)';
 const isPhone = () => matchMedia(PHONE_Q).matches;
 function setTab(t) { document.body.dataset.tab = t; }
@@ -785,7 +805,7 @@ function render() {
   if (playing) return;
   const fr = frame();
   renderFrame(ctx, fr, {onion: opt.onion && cur > 0 ? P.frames[cur - 1] : null, layouts: true});
-  drawHandles(ctx, fr);
+  if (opt.dots) drawHandles(ctx, fr);
 }
 
 // -------------------------------------------------------------- thumbnails / timeline
@@ -920,6 +940,10 @@ const ICONS = {
   flip:'<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>', ground:'<path d="M12 4v10M7 9l5 5 5-5M4 20h16"/>',
   chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>', cutafter:'<path d="M4 12h9M10 8l4 4-4 4M18 5v14"/>',
   dot:'<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  loop:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h16"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  screen:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 8l5 2.5-5 2.5z" fill="currentColor"/>',
+  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>', check:'<path d="M5 12l5 5 9-10"/>',
   film:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
@@ -1098,7 +1122,7 @@ function buildPanel() {
       <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out and the story waits so people can read it.</li>
     </ol>
     <h3>Shortcuts</h3>
-    <p class="hint"><kbd>Space</kbd> play · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
   $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
   el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
@@ -1219,11 +1243,12 @@ function frameTiming(fi) {
   if (fr.fx === 'fadein' || fr.fx === 'fadeout') dur = Math.max(dur, 700);
   return {dur, fresh:new Set(fresh.map(t => t.id)), typeMs};
 }
-function startPlay(fromStart) {
+function startPlay(fromStart, allFrames) {
   if (playing) return stopPlay();
   sel = null; buildPanel();
-  const start = fromStart || cur >= P.frames.length - 1 ? 0 : cur;
-  playing = {fi:start, t0:performance.now(), home:cur, tim:frameTiming(start)};
+  const list = !allFrames && isMulti() ? P.frames.map((f, i) => multi.has(f.id) ? i : -1).filter(i => i >= 0) : P.frames.map((f, i) => i);
+  let k = list.indexOf(cur); if (fromStart || k < 0 || k >= list.length - 1) k = 0;
+  playing = {list, k, fi:list[k], t0:performance.now(), home:cur, tim:frameTiming(list[k]), part:list.length < P.frames.length};
   $('bPlay').innerHTML = ic('stop') + ' Stop'; $('playOverlay').style.display = 'block';
   requestAnimationFrame(playTick);
 }
@@ -1238,12 +1263,12 @@ function playTick(now) {
   if (!playing) return; const pl = playing;
   let el = now - pl.t0;
   while (el >= pl.tim.dur) {
-    pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.fi++;
-    if (pl.fi >= P.frames.length) { if (opt.loop && !pl.rec) { pl.fi = 0; } else { stopPlay(); return; } }
-    pl.tim = frameTiming(pl.fi);
+    pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.k++;
+    if (pl.k >= pl.list.length) { if (opt.loop && !pl.rec) { pl.k = 0; pl.laps = (pl.laps || 0) + 1; } else { stopPlay(); return; } }
+    pl.fi = pl.list[pl.k]; pl.tim = frameTiming(pl.fi);
   }
   const st = playState(pl.fi, el, pl.tim, Math.random); renderFrame(ctx, st.fr, st.o);
-  $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `Playing frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
+  $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `${opt.loop ? 'Looping' : 'Playing'}${pl.part ? ` picked frames (${pl.k + 1} of ${pl.list.length})` : ''}: frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
   document.querySelectorAll('#strip .thumb').forEach((t, i) => t.classList.toggle('playing', i === pl.fi));
   requestAnimationFrame(playTick);
 }
@@ -1283,7 +1308,7 @@ function gifLZW(pix, minCode) {
   blocks[o++] = 0; return blocks.subarray(0, o);
 }
 let gifCancel = false;
-async function buildGif(scale, onProg) {
+async function buildGif(scale, onProg, loop = true) {
   const w = Math.round(W * scale), h = Math.round(H * scale), c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d', {willReadFrequently:true});
   let seed = 99; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1311,7 +1336,7 @@ async function buildGif(scale, onProg) {
   const parts = [], le = n => [n & 255, n >> 8 & 255];
   parts.push(new Uint8Array([71, 73, 70, 56, 57, 97, ...le(w), ...le(h), 0xF7, 0, 0]));
   parts.push(new Uint8Array(pal.flat()));
-  parts.push(new Uint8Array([0x21, 0xFF, 11, ...[...'NETSCAPE2.0'].map(ch => ch.charCodeAt(0)), 3, 1, 0, 0, 0]));
+  if (loop) parts.push(new Uint8Array([0x21, 0xFF, 11, ...[...'NETSCAPE2.0'].map(ch => ch.charCodeAt(0)), 3, 1, 0, 0, 0])); // loop forever
   const idx = new Uint8Array(w * h); let carry = 0;
   for (let i = 0; i < shots.length; i++) {
     const d = draw(shots[i]);
@@ -1332,7 +1357,7 @@ function openSaveDialog() {
   $('modalBox').innerHTML = `<h2>Save your animation</h2>
     <p class="hint" style="margin:0 0 6px">“${esc(P.name || 'My Story')}” · ${P.frames.length} frames · about ${Math.max(1, Math.round(secs))} seconds long</p>
     <div class="exOpt"><span class="big">${ic('film')}</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
-      <span class="act"><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
+      <span class="act"><select id="gifLoop"><option value="1">Loop forever</option><option value="0">Play once</option></select><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
     <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.</span>
       <span class="act"><button id="xVid">Record video</button></span></div>
     <div class="exOpt"><span class="big">${ic('file')}</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with the Open button.</span>
@@ -1351,7 +1376,7 @@ function openSaveDialog() {
     const btns = $('modalBox').querySelectorAll('.exOpt button, .exOpt select'); btns.forEach(b => b.disabled = true);
     $('exProg').style.display = 'block'; gifCancel = false; $('exCancel').onclick = () => gifCancel = true;
     const t0 = performance.now();
-    const blob = await buildGif(+$('gifSize').value, (p, m) => { $('exBar').style.width = (p * 100).toFixed(1) + '%'; $('exMsg').textContent = m; });
+    const blob = await buildGif(+$('gifSize').value, (p, m) => { $('exBar').style.width = (p * 100).toFixed(1) + '%'; $('exMsg').textContent = m; }, $('gifLoop').value === '1');
     btns.forEach(b => b.disabled = false); $('exProg').style.display = 'none';
     if (!blob) return toast('GIF cancelled');
     download(blob, fileBase() + '.gif'); toast(`GIF saved (${(blob.size / 1048576).toFixed(1)} MB)`); close();
@@ -1369,7 +1394,7 @@ function exportVideo() {
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   let cancelled = false;
   rec.onstop = () => { if (cancelled) return toast('Recording cancelled'); const blob = new Blob(chunks, {type:mime}); download(blob, fileBase() + (mime.includes('mp4') ? '.mp4' : '.webm')); toast('Video saved!'); };
-  rec.start(); startPlay(true); playing.rec = true; const loop = opt.loop; opt.loop = false;
+  rec.start(); startPlay(true, true); playing.rec = true; const loop = opt.loop; opt.loop = false;
   playing.onEnd = () => { opt.loop = loop; const done = playing === null; setTimeout(() => rec.state !== 'inactive' && rec.stop(), 250); };
   const pl = playing; cv.addEventListener('pointerdown', function c() { if (pl.fi < P.frames.length - 1) cancelled = true; cv.removeEventListener('pointerdown', c); }, {once:true});
 }
@@ -1436,6 +1461,7 @@ function syncHeader() {
   $('projName').value = P.name || ''; const sf = $('nFps'), v = String(P.fps || 12);
   if (![...sf.options].some(o => o.value === v)) { sf.add(new Option(v, v)); [...sf.options].sort((a, b) => +a.value - +b.value).forEach(o => sf.appendChild(o)); }
   sf.value = v;
+  opt.loop = !!P.loop; $('bLoop').classList.toggle('on', opt.loop);
 }
 function loadProject(obj) {
   if (!obj || !Array.isArray(obj.frames) || !obj.figs) throw new Error('Not a StickTales file');
@@ -1458,7 +1484,8 @@ $('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.v
 $('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
 $('cType').onchange = e => opt.type = e.target.checked;
 $('cRead').onchange = e => opt.read = e.target.checked;
-$('cLoop').onchange = e => opt.loop = e.target.checked;
+function setLoop(on) { opt.loop = P.loop = !!on; $('bLoop').classList.toggle('on', opt.loop); autosave(); }
+$('bLoop').onclick = () => { setLoop(!opt.loop); toast(opt.loop ? (isMulti() ? `Loop on: the ${multi.size} picked frames repeat` : 'Loop on: the story repeats') : 'Loop off'); };
 $('cKeepText').onchange = e => opt.keepText = e.target.checked;
 $('bPlay').onclick = () => playing ? stopPlay() : startPlay();
 $('bPrev').onclick = () => goto(cur - 1); $('bNext').onclick = () => goto(cur + 1); $('bFirst').onclick = () => goto(0);
@@ -1477,12 +1504,58 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
+  <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
+  <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
   <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. With <b>Reading time</b> on, frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
   <li><b>Saving</b>: <b>Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>Open</b> to keep editing. Your work also auto-saves in this browser.</li>
   </ul><p style="text-align:right"><button class="primary" onclick="$('modal').style.display='none'">Let's go!</button></p>`; $('modal').style.display = 'flex'; };
 $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
 
+// -------------------------------------------------------------- Render viewer: the finished animation, no dots
+const rvc = $('rv').getContext('2d'); let rv = null;
+function fitRender() { const k = Math.min(innerWidth * .96 / W, (innerHeight - 76) / H); $('rv').style.width = Math.floor(W * k) + 'px'; $('rv').style.height = Math.floor(H * k) + 'px'; }
+function rvReset(now) { rv.k = 0; rv.t0 = now; rv.el = 0; rv.tim = frameTiming(0); rv.done = false; rv.paused = false; }
+function openRender() {
+  if (playing) stopPlay(); $('render').style.display = 'flex'; fitRender();
+  rv = {}; rvReset(performance.now()); rvUI(); requestAnimationFrame(rvTick);
+}
+function closeRender() { rv = null; $('render').style.display = 'none'; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
+function rvUI() {
+  if (!rv) return;
+  $('rPlay').innerHTML = rv.done ? ic('first') + ' Replay' : rv.paused ? ic('play') + ' Play' : ic('stop') + ' Pause';
+  $('rLoop').classList.toggle('on', opt.loop);
+}
+function rvTick(now) {
+  if (!rv) return;
+  if (!rv.paused && !rv.done) {
+    let el = now - rv.t0;
+    while (el >= rv.tim.dur) {
+      rv.t0 += rv.tim.dur; el -= rv.tim.dur; rv.k++;
+      if (rv.k >= P.frames.length) { if (opt.loop) rv.k = 0; else { rv.k = P.frames.length - 1; rv.tim = frameTiming(rv.k); el = rv.tim.dur - 1; rv.done = true; rvUI(); break; } }
+      rv.tim = frameTiming(rv.k);
+    }
+    rv.el = el;
+  }
+  const st = playState(rv.k, rv.el, rv.tim, Math.random); renderFrame(rvc, st.fr, st.o);
+  $('rInfo').textContent = rv.done ? 'The end' : `Frame ${rv.k + 1} / ${P.frames.length}${rv.paused ? ' · paused' : ''}`;
+  requestAnimationFrame(rvTick);
+}
+function rvToggle() { if (!rv) return; const now = performance.now();
+  if (rv.done) rvReset(now); else if (rv.paused) { rv.paused = false; rv.t0 = now - rv.el; } else rv.paused = true; rvUI(); }
+$('bRender').onclick = openRender;
+$('rPlay').onclick = rvToggle; $('rv').onclick = rvToggle;
+$('rRestart').onclick = () => { if (rv) { rvReset(performance.now()); rvUI(); } };
+$('rLoop').onclick = () => { setLoop(!opt.loop); if (rv && rv.done && opt.loop) rvReset(performance.now()); rvUI(); };
+$('rFull').onclick = () => { const el = $('render'); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen is not available here')); };
+$('rClose').onclick = closeRender;
+document.addEventListener('fullscreenchange', () => setTimeout(fitRender, 50));
+window.addEventListener('resize', () => { if (rv) fitRender(); });
+$('bDots').onclick = () => { opt.dots = !opt.dots; $('bDots').classList.toggle('on', opt.dots); render(); toast(opt.dots ? 'Dots shown' : 'Dots hidden: you can still drag joints'); };
+
 window.addEventListener('keydown', e => {
+  if (rv) { const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'k') { e.preventDefault(); rvToggle(); } else if (k === 'escape') closeRender(); else if (k === 'r') $('rRestart').click(); else if (k === 'l') $('rLoop').click(); else if (k === 'f') $('rFull').click();
+    return; }
   const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color'].includes(e.target.type))) return;
   const k = e.key.toLowerCase(), ctl = e.ctrlKey || e.metaKey;
   if (ctl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -1493,6 +1566,8 @@ window.addEventListener('keydown', e => {
   if (k === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
   else if (playing) return;
   else if (k === 'arrowright') goto(cur + 1); else if (k === 'arrowleft') goto(cur - 1); else if (k === 'home') goto(0); else if (k === 'end') goto(P.frames.length - 1);
+  else if (k === 'l') $('bLoop').click();
+  else if (k === 'r') openRender(); else if (k === 'h') $('bDots').click();
   else if (k === 'n' || k === 'enter') addFrame(); else if (k === 't') tween(); else if (k === 'o') { $('cOnion').click(); }
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
   else if (k === 'f' && sel && sel.kind === 'fig') { snap(); flipPose(findPose(frame(), sel.id)); buildPanel(); changed(false); }
