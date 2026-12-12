@@ -972,6 +972,8 @@ const ICONS = {
   screen:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M10 8l5 2.5-5 2.5z" fill="currentColor"/>',
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  clip:'<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 12h6M9 16h4"/>',
+  paste:'<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M12 10v7M9 14l3 3 3-3"/>',
   pencil:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>', check:'<path d="M5 12l5 5 9-10"/>',
   film:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
@@ -1117,7 +1119,7 @@ function buildPanel() {
     h += `<div class="row"><span class="lbl">Size</span><input type="range" id="pSize" min="12" max="48" value="${t.size || 22}"></div>
       <div class="row"><span class="lbl">Text color</span><input type="color" id="pTColor" value="${t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555555'}[t.kind] || '#1b1b1b')}">
       ${t.kind !== 'sfx' ? `<span class="lbl" style="width:auto;margin-left:8px">Fill</span><input type="color" id="pFill" value="${(t.fill && t.fill[0] === '#') ? t.fill : ({caption:'#fff4c2', narration:'#0a0a0e', title:'#111111'}[t.kind] || '#ffffff')}">` : ''}</div>
-      <h3>Actions</h3><div class="grid2"><button id="aTDup"><i data-ic="copy"></i> Duplicate</button><button id="aTNext"><i data-ic="cutafter"></i> Remove after this</button>
+      <h3>Actions</h3><div class="grid2"><button id="aTCopy" title="Ctrl+C"><i data-ic="clip"></i> Copy</button><button id="aTPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste</button><button id="aTDup"><i data-ic="copy"></i> Duplicate</button><button id="aTNext"><i data-ic="cutafter"></i> Remove after this</button>
       <button id="aTDel" class="danger"><i data-ic="x"></i> ${isMulti() ? 'Picked frames' : 'This frame'}</button><button id="aTDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
       <p class="hint">Drag the bubble on the stage to move it. Bubbles with a speaker follow that character around. Press <kbd>Next frame</kbd> to keep talking — the text stays until you remove it.</p>`;
     el.innerHTML = h; hydrate(el);
@@ -1129,6 +1131,8 @@ function buildPanel() {
     let s3 = false; $('pTColor').addEventListener('input', e => { if (!s3) { snap(); s3 = true; } t.color = e.target.value; syncText(t, ['color']); render(); touchThumb(); autosave(); }); $('pTColor').addEventListener('change', () => s3 = false);
     if ($('pFill')) { let s4 = false; $('pFill').addEventListener('input', e => { if (!s4) { snap(); s4 = true; } t.fill = e.target.value; syncText(t, ['fill']); render(); touchThumb(); autosave(); }); $('pFill').addEventListener('change', () => s4 = false); }
     $('aTDup').onclick = duplicateSel;
+    $('aTCopy').onclick = () => { const s2 = copySelText(false); if (s2 != null && navigator.clipboard) navigator.clipboard.writeText(s2).catch(() => {}); };
+    $('aTPaste').onclick = pasteButton;
     $('aTNext').onclick = () => { snap(); let n = 0; for (let i = cur + 1; i < P.frames.length; i++) { const f = P.frames[i], k = f.texts.length; f.texts = f.texts.filter(x => x.id !== t.id); n += k - f.texts.length; } toast(n ? `Removed from ${n} later frame${n > 1 ? 's' : ''}` : 'Not in later frames'); changed(true); };
     $('aTDel').onclick = deleteSel;
     $('aTDelAll').onclick = () => { snap(); for (const f of P.frames) f.texts = f.texts.filter(x => x.id !== t.id); sel = null; buildPanel(); changed(true); };
@@ -1138,6 +1142,7 @@ function buildPanel() {
   const cast = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
   el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}"><span data-pv="${d.id}"></span>${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
     ${fr.texts.map(t => `<button data-txt="${t.id}"><span data-tk="${t.kind}" data-w="24" data-h="17"></span>${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
+    <div class="ikrow"><button id="ovPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste text${clipText ? ': “' + esc(clipText.text.split('\n')[0].slice(0, 18)) + '”' : ''}</button></div>
     <h3>Posing mode, every character</h3>
     <div class="ikrow"><button id="ikEvOff">Normal on all frames</button><button id="ikEvOn">IK on all frames</button></div>
     <h3>How to make a story</h3>
@@ -1150,8 +1155,9 @@ function buildPanel() {
       <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out and the story waits so people can read it.</li>
     </ol>
     <h3>Shortcuts</h3>
-    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
+  $('ovPaste').onclick = pasteButton;
   $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
   el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
   el.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => { sel = {kind:'text', id:b.dataset.txt}; buildPanel(); render(); });
@@ -1171,6 +1177,40 @@ function flipPose(pose) {
   const T = TYPES[P.figs[pose.f].type];
   pose.look = T.kind === 'prop' ? ((pose.look || 1) > 0 ? -1 : 1) : -(pose.look || 0);
 }
+// -------------------------------------------------------------- copy / cut / paste text bubbles
+let clipText = null; // the last bubble copied inside StickTales (keeps its style)
+function copySelText(cut) {
+  const fr = frame(), t = sel && sel.kind === 'text' ? findText(fr, sel.id) : null; if (!t) return null;
+  const a = textAnchor(t, fr); clipText = Object.assign(clone(t), {absX:a.x, absY:a.y});
+  if (cut) { deleteSel(); toast('Text cut'); } else toast('Text copied');
+  return t.text;
+}
+function pasteText(plain) {
+  const fr = frame(); let t;
+  if (clipText && (!plain || plain === clipText.text)) {
+    t = clone(clipText); delete t.absX; delete t.absY;
+    const same = fr.texts.some(q => q.id === clipText.id); // pasting next to the original: nudge it so both show
+    if (t.att && !findPose(fr, t.att)) { t.att = null; t.x = clipText.absX; t.y = clipText.absY; }
+    if (same) { t.x += 30; t.y += 30; }
+  } else if (plain && plain.trim()) {
+    const sp = sel && sel.kind === 'fig' ? findPose(fr, sel.id) : fr.poses.find(p => TYPES[P.figs[p.f].type].kind === 'body');
+    t = {kind:sp ? 'speech' : 'caption', text:plain.trim().slice(0, 600), size:22, att:null, x:W / 2, y:110};
+    if (sp) { const h = headInfo(sp); t.att = sp.f; t.x = h.x < W / 2 ? 110 : -110; t.y = -95; } else { t.x = 220; t.y = 60; }
+  } else return toast('Nothing to paste: copy a text bubble or some text first');
+  snap(); t.id = uid('t'); fr.texts.push(t);
+  if (isMulti()) for (const f of selFrames()) if (f !== fr) { const c = clone(t); if (c.att && !findPose(f, c.att)) { const a = textAnchor(t, fr); c.att = null; c.x = a.x; c.y = a.y; } f.texts.push(c); }
+  thumbsSel(); sel = {kind:'text', id:t.id}; buildPanel(); changed(false); if (isPhone()) setTab('edit');
+  toast(isMulti() ? `Text pasted into ${multi.size} frames` : 'Text pasted');
+}
+const typingIn = el => { const tag = (el && el.tagName || '').toLowerCase(); return tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color', 'button'].includes(el.type)); };
+document.addEventListener('copy', e => { if (typingIn(e.target) || rv || !(sel && sel.kind === 'text')) return; const s2 = copySelText(false); if (s2 != null) { e.clipboardData.setData('text/plain', s2); e.preventDefault(); } });
+document.addEventListener('cut', e => { if (typingIn(e.target) || rv || !(sel && sel.kind === 'text')) return; const t = findText(frame(), sel.id); if (t) { e.clipboardData.setData('text/plain', t.text); e.preventDefault(); copySelText(true); } });
+document.addEventListener('paste', e => { if (typingIn(e.target) || rv || playing) return; e.preventDefault(); pasteText((e.clipboardData && e.clipboardData.getData('text/plain')) || ''); });
+async function pasteButton() { // buttons can't see the system clipboard without asking, so try, then fall back to the last copied bubble
+  let plain = ''; if (!clipText && navigator.clipboard && navigator.clipboard.readText) { try { plain = await navigator.clipboard.readText(); } catch (e) {} }
+  pasteText(plain);
+}
+
 function duplicateSel() {
   if (!sel) return; const fr = frame(); snap();
   if (sel.kind === 'fig') { const p = findPose(fr, sel.id), d = P.figs[sel.id]; const nd = clone(d); nd.id = uid('g'); nd.name = d.name + ' 2'; P.figs[nd.id] = nd; const np = clone(p); np.f = nd.id; np.x += 50; fr.poses.push(np); sel = {kind:'fig', id:nd.id}; }
@@ -1532,6 +1572,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
+  <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
   <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. With <b>Reading time</b> on, frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
