@@ -170,6 +170,7 @@ b .ic,kbd .ic{width:14px;height:14px}
   <label class="chk" title="Text types out letter by letter when playing"><input type="checkbox" id="cType" checked> Typewriter</label>
   <label class="chk" title="Off: the animation never stops for text. On: frames with new words wait until there's time to read them."><input type="checkbox" id="cRead"> Pause for text</label>
   <label class="chk" title="Play the text-to-speech voices when the story plays"><input type="checkbox" id="cSpeak" checked> Voices</label>
+  <label class="chk" title="Hold the animation only when a voice line would be cut off or overlap the next one, so every line is heard in full and on time"><input type="checkbox" id="cWaitVoice" checked> Wait for voices</label>
   <div class="grow"></div>
   <button id="bHelp"><i data-ic="help"></i> Help</button>
   <input type="file" id="fileIn" accept=".json,application/json" hidden>
@@ -535,7 +536,7 @@ function updateMultiBar() {
   mb.style.display = 'block'; $('mClear').onclick = () => { multi = null; refreshFrameUI(); buildPanel(); };
 }
 let undoStack = [], redoStack = [];
-const opt = {speak:true, dots:true, onion:true, type:true, read:false, loop:false, keepText:true, onePiece:false, pick:false};
+const opt = {waitVoice:true, speak:true, dots:true, onion:true, type:true, read:false, loop:false, keepText:true, onePiece:false, pick:false};
 const PHONE_Q = '(max-width:760px), (max-height:520px) and (max-width:1000px)', LAND_Q = '(max-height:520px) and (max-width:1000px) and (orientation:landscape)';
 const isPhone = () => matchMedia(PHONE_Q).matches;
 function setTab(t) { document.body.dataset.tab = t; }
@@ -855,6 +856,7 @@ let ttsQ = [], ttsCur = null, ttsWarm = false;
 function ttsPump() {
   if (ttsCur || !ttsQ.length) return;
   const it = ttsQ.shift(); ttsCur = it; const u = makeUtt(it.t);
+  it.deadline = performance.now() + 1500 + it.t.text.length * 110 / (it.t.rate || 1);
   u.onend = u.onerror = () => { if (ttsCur === it) { ttsCur = null; ttsPump(); } };
   speechSynthesis.speak(u);
 }
@@ -862,15 +864,23 @@ function speakText(t, force) {
   if (!hasTTS || (!opt.speak && !force) || !t.text.trim()) return;
   ttsQ.push({id:t.id, t}); ttsPump();
 }
-function ttsKeepOnly(ids) { // forget lines whose bubble is gone; cut off the one being spoken if it's gone too
-  ttsQ = ttsQ.filter(i => ids.has(i.id));
-  if (ttsCur && !ids.has(ttsCur.id)) { ttsCur = null; speechSynthesis.cancel(); ttsPump(); }
+function ttsBusy() {
+  if (!hasTTS || !opt.speak) return false;
+  if (ttsCur && performance.now() > ttsCur.deadline) { ttsCur = null; ttsPump(); }
+  return !!(ttsCur || ttsQ.length);
+}
+// should the story wait before going from frame a to frame b? Only if that would hide the line being spoken
+// or start another voiced line on top of it.
+function voiceBlocks(a, b) {
+  if (!opt.waitVoice || b == null || !ttsBusy()) return false;
+  const fa = P.frames[a], fb = P.frames[b], talking = ttsCur || ttsQ[0];
+  if (talking && !fb.texts.some(t => t.id === talking.id)) return true;
+  return fb.texts.some(t => t.tts && t.text.trim() && !fa.texts.some(q => q.id === t.id && q.text === t.text));
 }
 // speak the read-aloud texts that are new in frame fi (compared with the frame shown just before it)
 function speakFrame(fi, prevFi) {
-  if (!hasTTS) return;
+  if (!hasTTS || (playing && playing.rec)) return;
   const fr = P.frames[fi], prev = prevFi == null ? null : P.frames[prevFi];
-  ttsKeepOnly(new Set(fr.texts.map(t => t.id)));
   for (const t of fr.texts) if (t.tts && !(prev && prev.texts.some(q => q.id === t.id && q.text === t.text))) speakText(t);
 }
 const hushTTS = () => { if (!hasTTS) return; ttsQ = []; ttsCur = null; speechSynthesis.cancel(); };
@@ -1438,20 +1448,22 @@ function startPlay(fromStart, allFrames) {
   $('bPlay').innerHTML = ic('stop') + ' Stop'; $('playOverlay').style.display = 'block';
   requestAnimationFrame(playTick);
 }
-function stopPlay(keep) {
+function stopPlay(keep, finished) {
   if (!playing) return; const p = playing; playing = null;
   $('bPlay').innerHTML = ic('play') + ' Play'; $('playOverlay').style.display = 'none';
   document.querySelectorAll('#strip .thumb').forEach(t => t.classList.remove('playing'));
   if (p.onEnd) p.onEnd();
-  hushTTS();
+  if (!finished) hushTTS(); // a story that reached its end lets its last line finish
   goto(keep ? p.fi : p.home);
 }
 function playTick(now) {
   if (!playing) return; const pl = playing;
   let el = now - pl.t0;
   while (el >= pl.tim.dur) {
+    const nk = pl.k + 1, nfi = nk < pl.list.length ? pl.list[nk] : (opt.loop && !pl.rec ? pl.list[0] : null);
+    if (!pl.rec && (voiceBlocks(pl.fi, nfi) || (nfi == null && opt.waitVoice && ttsBusy()))) { pl.t0 = now - pl.tim.dur + .5; el = pl.tim.dur - .5; break; } // wait for the voice
     pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.k++;
-    if (pl.k >= pl.list.length) { if (opt.loop && !pl.rec) { pl.k = 0; pl.laps = (pl.laps || 0) + 1; } else { stopPlay(); return; } }
+    if (pl.k >= pl.list.length) { if (opt.loop && !pl.rec) { pl.k = 0; pl.laps = (pl.laps || 0) + 1; } else { stopPlay(false, true); return; } }
     const was = pl.fi; pl.fi = pl.list[pl.k]; pl.tim = frameTiming(pl.fi); speakFrame(pl.fi, was);
   }
   const st = playState(pl.fi, el, pl.tim, Math.random); renderFrame(ctx, st.fr, st.o);
@@ -1662,6 +1674,7 @@ function syncHeader() {
   sf.value = v;
   opt.loop = !!P.loop; $('bLoop').classList.toggle('on', opt.loop);
   opt.read = !!P.read; $('cRead').checked = opt.read;
+  opt.waitVoice = P.waitVoice !== false; $('cWaitVoice').checked = opt.waitVoice;
 }
 function loadProject(obj) {
   if (!obj || !Array.isArray(obj.frames) || !obj.figs) throw new Error('Not a StickTales file');
@@ -1683,6 +1696,7 @@ $('projName').oninput = e => { P.name = e.target.value; autosave(); };
 $('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); toast(`Speed: ${P.fps} frames per second`); };
 $('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
 $('cType').onchange = e => opt.type = e.target.checked;
+$('cWaitVoice').onchange = e => { opt.waitVoice = P.waitVoice = e.target.checked; autosave(); toast(opt.waitVoice ? 'The animation holds just long enough for each voice line' : 'The animation never waits for voices'); };
 $('cSpeak').onchange = e => { opt.speak = e.target.checked; if (!opt.speak) hushTTS(); toast(opt.speak ? 'Voices on' : 'Voices muted'); };
 $('cRead').onchange = e => { opt.read = P.read = e.target.checked; autosave(); toast(opt.read ? 'Frames with new text now wait so it can be read' : 'The animation no longer stops for text'); };
 function setLoop(on) { opt.loop = P.loop = !!on; $('bLoop').classList.toggle('on', opt.loop); autosave(); }
@@ -1706,7 +1720,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
-  <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them.</li>
+  <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them. Lines are always spoken in full. With <b>Wait for voices</b> on, the animation keeps moving while someone talks and only holds if the bubble would disappear or the next voiced line would start before the line is finished.</li>
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
@@ -1734,6 +1748,8 @@ function rvTick(now) {
   if (!rv.paused && !rv.done) {
     let el = now - rv.t0;
     while (el >= rv.tim.dur) {
+      const nk = rv.k + 1 < P.frames.length ? rv.k + 1 : (opt.loop ? 0 : null);
+      if (voiceBlocks(rv.k, nk)) { rv.t0 = now - rv.tim.dur + .5; el = rv.tim.dur - .5; break; }
       rv.t0 += rv.tim.dur; el -= rv.tim.dur; const was = rv.k; rv.k++;
       if (rv.k >= P.frames.length) { if (opt.loop) rv.k = 0; else { rv.k = P.frames.length - 1; rv.tim = frameTiming(rv.k); el = rv.tim.dur - 1; rv.done = true; rvUI(); break; } }
       rv.tim = frameTiming(rv.k); speakFrame(rv.k, was);
