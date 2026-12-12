@@ -1065,7 +1065,8 @@ function buildPanel() {
       <div class="row"><span class="lbl">Color</span><input type="color" id="pColor" value="${def.color}">${body ? `<span class="lbl" style="width:auto;margin-left:8px">Line</span><input type="range" id="pThick" min="2" max="18" value="${def.thick}" style="width:80px">` : ''}</div>
       <div class="row"><span class="lbl">Size</span><input type="range" id="pScale" min="0.25" max="3" step="0.05" value="${def.scale}"></div>`;
     if (body) {
-      h += `<h3>Face (this frame)</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e === 'none' ? 'no face' : e}"><span data-ex="${e}"></span></button>`).join('')}</div>
+      h += `<h3>Face (${isMulti() ? multi.size + ' picked frames' : 'this frame'})</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e === 'none' ? 'no face' : e}"><span data-ex="${e}"></span></button>`).join('')}</div>
+        <div class="ikrow"><button id="faceAll" title="Give this character the face shown above on every frame"><i data-ic="check"></i> Use this face on all frames</button></div>
         <h3>Looking</h3><div class="grid3"><button data-look="-1" class="${pose.look < 0 ? 'on' : ''}"><i data-ic="left"></i> Left</button><button data-look="0" class="${!pose.look ? 'on' : ''}"><i data-ic="dot"></i> Front</button><button data-look="1" class="${pose.look > 0 ? 'on' : ''}">Right <i data-ic="right"></i></button></div>`;
       if (human) {
         h += `<h3>Quick poses</h3><div class="poses">${Object.keys(POSES).map(k => `<button data-pose="${k}">${POSE_LABELS[k]}</button>`).join('')}</div>`;
@@ -1093,10 +1094,11 @@ function buildPanel() {
     bindOnce('pColor', v => def.color = v); bindOnce('pThick', v => def.thick = +v); bindOnce('pScale', v => def.scale = +v);
     bindOnce('pHair', v => def.hair = v, 'change'); bindOnce('pHat', v => def.hat = v, 'change'); bindOnce('pOutfit', v => def.outfit = v, 'change');
     bindOnce('pHairC', v => def.hairColor = v); bindOnce('pHatC', v => def.hatColor = v); bindOnce('pOutfitC', v => def.outfitColor = v);
-    el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { snap(); pose.expr = b.dataset.e; buildPanel(); changed(false); });
+    el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { snap(); for (const f of selFrames()) { const q = findPose(f, def.id); if (q) q.expr = b.dataset.e; } pose.expr = b.dataset.e; if (isMulti()) thumbsSel(); buildPanel(); changed(false); });
     el.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { snap(); pose.look = +b.dataset.look; buildPanel(); changed(false); });
     el.querySelectorAll('[data-pose]').forEach(b => b.onclick = () => { snap(); applyPose(pose, b.dataset.pose); changed(false); });
     const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    on('faceAll', () => { snap(); let n = 0; for (const f of P.frames) { const q = findPose(f, def.id); if (q) { q.expr = pose.expr; n++; } } toast(`${def.name} now has this face on all ${n} frame${n === 1 ? '' : 's'}`); changed(true); });
     on('aFlip', () => { snap(); flipPose(pose); buildPanel(); changed(false); });
     on('aGround', () => { snap(); groundPose(pose); changed(false); });
     on('aFwd', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.push(pose); changed(false); });
