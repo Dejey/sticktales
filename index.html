@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <title>StickTales — Stick Figure Story Animator</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23ff7a1a'/%3E%3Ccircle cx='12' cy='5.6' r='2.8' fill='white'/%3E%3Cpath d='M12 8.6v6.4M12 10.6l-4.6 2.6M12 10.6l4.6-3M12 15l-3.8 5.4M12 15l3.8 5.4' stroke='white' stroke-width='2.2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" id="touchIcon">
+<meta name="theme-color" content="#ff7a1a">
+<meta name="apple-mobile-web-app-title" content="StickTales">
 <style>
 :root{
   --bg:#efe8dc; --panel:#fffdf8; --ink:#2b2622; --muted:#8a7f72; --line:#e2d8c8;
@@ -287,13 +291,32 @@ const TYPES = {
     {p:0, len:20, ang:98}, {p:8, len:18, ang:84}, {p:0, len:20, ang:82}, {p:10, len:18, ang:96},
     {p:0, len:26, ang:-120}, {p:12, len:22, ang:-70},
   ]},
+  // bird: a round body with a head, two wings, a fan tail and two legs. Drag the wing tips to flap.
   bird: {kind:'body', label:'Bird', head:1, faceOff:90, segs:[
-    {p:0, len:16, ang:-80}, {p:1, len:22, ang:-80, circle:1},
-    {p:0, len:30, ang:-150}, {p:3, len:26, ang:-170},   // wing
-    {p:0, len:30, ang:-30}, {p:5, len:26, ang:-10},     // wing
-    {p:0, len:14, ang:100}, {p:0, len:14, ang:80},       // legs
-    {p:0, len:18, ang:170},                               // tail
-  ]},
+    {p:0, len:26, ang:-28},             // 0 body: back -> chest (j1)
+    {p:1, len:22, ang:-75, circle:1},   // 1 head (j2)
+    {p:0, len:34, ang:-160},            // 2 near wing (j3)
+    {p:0, len:30, ang:-140},            // 3 far wing (j4)
+    {p:0, len:22, ang:170},             // 4 tail (j5)
+    {p:0, len:20, ang:100},             // 5 leg (j6)
+    {p:0, len:20, ang:82},              // 6 leg (j7)
+  ], drawBody(c, J, pose, def, s, lw) {
+    const col = def.color, dark = shadeHex(col, -.28), light = shadeHex(col, .45), A = J[0], B = J[1];
+    const feather = (a, b, w, fill) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      const m = [a[0] + dx * .45, a[1] + dy * .45]; c.fillStyle = fill; c.beginPath(); c.moveTo(a[0], a[1]);
+      c.quadraticCurveTo(m[0] + nx * w, m[1] + ny * w, b[0], b[1]); c.quadraticCurveTo(m[0] - nx * w * .45, m[1] - ny * w * .45, a[0], a[1]); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = Math.max(1, lw * .18); c.beginPath(); c.moveTo(a[0] + dx * .2, a[1] + dy * .2); c.lineTo(a[0] + dx * .8, a[1] + dy * .8); c.stroke(); };
+    // legs with little toes
+    c.strokeStyle = '#e8a33d'; c.lineWidth = Math.max(1.5, lw * .35); c.lineCap = 'round';
+    for (const j of [J[6], J[7]]) { const fw = pose.look < 0 ? -1 : 1; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(j[0], j[1]); c.moveTo(j[0], j[1]); c.lineTo(j[0] + fw * 7 * s, j[1] + 1); c.moveTo(j[0], j[1]); c.lineTo(j[0] - fw * 4 * s, j[1] + 1); c.stroke(); }
+    feather(A, J[4], 9 * s, dark);                         // far wing, behind the body
+    const ta = Math.atan2(J[5][1] - A[1], J[5][0] - A[0]); // tail fan
+    for (const k of [-.32, 0, .32]) feather(A, [A[0] + Math.cos(ta + k) * 22 * s, A[1] + Math.sin(ta + k) * 22 * s], 5 * s, k ? dark : col);
+    const ba = Math.atan2(B[1] - A[1], B[0] - A[0]), bl = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    c.fillStyle = col; c.beginPath(); c.ellipse(A[0] + (B[0] - A[0]) * .45, A[1] + (B[1] - A[1]) * .45, bl * .85, bl * .58, ba, 0, 7); c.fill();       // body
+    c.fillStyle = light; c.beginPath(); c.ellipse(A[0] + (B[0] - A[0]) * .55 + Math.sin(ba) * -bl * .18, A[1] + (B[1] - A[1]) * .55 + Math.cos(ba) * bl * .18, bl * .55, bl * .32, ba, 0, 7); c.fill(); // belly
+    feather(A, J[3], 11 * s, shadeHex(col, -.12));         // near wing, over the body
+  }},
 };
 // props: root at base (or center) + one rotate/size handle. draw(ctx,L,fig) in local coords, up = -y
 const PROPS = {
@@ -555,6 +578,10 @@ function groundPose(pose) {
 }
 
 // -------------------------------------------------------------- drawing figures
+function shadeHex(hex, k) {
+  const n = parseInt((hex || '#000').slice(1), 16); let r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  const f = v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k); return '#' + [f(r), f(g), f(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
 function faceColor(hex) {
   const n = parseInt((hex || '#000').slice(1), 16); const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
   return (r * .299 + g * .587 + b * .114) > 150 ? '#1b1b1b' : '#ffffff';
@@ -635,7 +662,8 @@ function drawFigure(c, pose, alpha = 1) {
     c.fillStyle = def.outfitColor; c.beginPath(); c.moveTo(nk[0], nk[1]); c.quadraticCurveTo(nk[0] + bk, (nk[1] + hp[1]) / 2, hp[0] + bk * 1.4, hp[1] + 30 * s); c.lineTo(hp[0] + bk * .3, hp[1] + 26 * s); c.closePath(); c.fill();
   }
   c.strokeStyle = def.color; c.lineWidth = lw;
-  T.segs.forEach((g, i) => {
+  if (T.drawBody) { c.save(); T.drawBody(c, J, pose, def, s, lw); c.restore(); }
+  else T.segs.forEach((g, i) => {
     if (g.circle) return; const a = J[g.p], b = J[i + 1];
     c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
   });
@@ -1008,7 +1036,7 @@ function buildLeft() {
     ['Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
     ['Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
     ['Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
-    ['Bird', 'bird', {name:'Bird', color:'#2f7df6', thick:5, scale:.8}], ['Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
+    ['Bird', 'bird', {name:'Bird', color:'#3a8ee6', thick:5, scale:1}], ['Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
   ];
   $('charBtns').innerHTML = chars.map((c, i) => `<button class="tile" data-i="${i}"><span></span>${c[0]}</button>`).join('');
   $('charBtns').querySelectorAll('button').forEach(b => b.onclick = () => { const c = chars[+b.dataset.i]; const o = clone(c[2]); if (c[1] === 'stick') o.pose = 'stand'; addFigure(c[1], o); });
@@ -1553,7 +1581,9 @@ window.addEventListener('resize', () => { if (rv) fitRender(); });
 $('bDots').onclick = () => { opt.dots = !opt.dots; $('bDots').classList.toggle('on', opt.dots); render(); toast(opt.dots ? 'Dots shown' : 'Dots hidden: you can still drag joints'); };
 
 window.addEventListener('keydown', e => {
-  if (rv) { const k = e.key.toLowerCase();
+  if (/^F\d+$/.test(e.key) || e.altKey) return; // F5 reload, F11 full screen, Alt menus: leave to the browser
+  if (rv) { if (e.ctrlKey || e.metaKey) return; // Ctrl+R / Ctrl+Shift+R reload must work in the viewer and in full screen
+    const k = e.key.toLowerCase();
     if (k === ' ' || k === 'k') { e.preventDefault(); rvToggle(); } else if (k === 'escape') closeRender(); else if (k === 'r') $('rRestart').click(); else if (k === 'l') $('rLoop').click(); else if (k === 'f') $('rFull').click();
     return; }
   const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color'].includes(e.target.type))) return;
@@ -1588,6 +1618,9 @@ window.addEventListener('resize', fit);
     try { const old = JSON.parse(localStorage.getItem('sticktales_v1') || 'null'); if (old && old.frames && !(old.name === 'The Big Kick' && old.frames.length === 38)) saved = old; } catch (e) {}
   }
   if (saved && saved.frames && saved.frames.length) { P = saved; cur = 0; } else startProject();
+  (() => { const c = document.createElement('canvas'); c.width = c.height = 180; const g = c.getContext('2d'); g.fillStyle = '#ff7a1a'; g.beginPath(); g.roundRect(0, 0, 180, 180, 38); g.fill();
+    g.scale(7.5, 7.5); g.fillStyle = '#fff'; g.beginPath(); g.arc(12, 5.6, 2.8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.lineCap = 'round';
+    g.stroke(new Path2D('M12 8.6v6.4M12 10.6l-4.6 2.6M12 10.6l4.6-3M12 15l-3.8 5.4M12 15l3.8 5.4')); $('touchIcon').href = c.toDataURL(); })();
   setTab('add'); hydrate(document.body); buildLeft(); syncHeader(); fit(); buildStrip(); goto(cur);
   if (document.fonts) document.fonts.ready.then(() => render());
   window.__st = {get P() { return P; }, get cur() { return cur; }, goto, render, buildSample, startPlay, stopPlay, addFigure, addText, addFrame, tween, frameTiming, layoutText, hitTest, get sel() { return sel; }, set sel(v) { sel = v; buildPanel(); render(); }};
