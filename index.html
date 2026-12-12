@@ -879,7 +879,7 @@ function voiceBlocks(a, b) {
 }
 // speak the read-aloud texts that are new in frame fi (compared with the frame shown just before it)
 function speakFrame(fi, prevFi) {
-  if (!hasTTS || (playing && playing.rec)) return;
+  if (!hasTTS || recMode === 'silent') return;
   const fr = P.frames[fi], prev = prevFi == null ? null : P.frames[prevFi];
   for (const t of fr.texts) if (t.tts && !(prev && prev.texts.some(q => q.id === t.id && q.text === t.text))) speakText(t);
 }
@@ -1461,7 +1461,7 @@ function playTick(now) {
   let el = now - pl.t0;
   while (el >= pl.tim.dur) {
     const nk = pl.k + 1, nfi = nk < pl.list.length ? pl.list[nk] : (opt.loop && !pl.rec ? pl.list[0] : null);
-    if (!pl.rec && (voiceBlocks(pl.fi, nfi) || (nfi == null && opt.waitVoice && ttsBusy()))) { pl.t0 = now - pl.tim.dur + .5; el = pl.tim.dur - .5; break; } // wait for the voice
+    if ((!pl.rec || recMode === 'voiced') && (voiceBlocks(pl.fi, nfi) || (nfi == null && opt.waitVoice && ttsBusy()))) { pl.t0 = now - pl.tim.dur + .5; el = pl.tim.dur - .5; break; } // wait for the voice
     pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.k++;
     if (pl.k >= pl.list.length) { if (opt.loop && !pl.rec) { pl.k = 0; pl.laps = (pl.laps || 0) + 1; } else { stopPlay(false, true); return; } }
     const was = pl.fi; pl.fi = pl.list[pl.k]; pl.tim = frameTiming(pl.fi); speakFrame(pl.fi, was);
@@ -1566,8 +1566,8 @@ function openSaveDialog() {
     <p class="hint" style="margin:0 0 6px">“${esc(P.name || 'My Story')}” · ${P.frames.length} frames · about ${Math.max(1, Math.round(secs))} seconds long</p>
     <div class="exOpt"><span class="big">${ic('film')}</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
       <span class="act"><select id="gifLoop"><option value="1">Loop forever</option><option value="0">Play once</option></select><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
-    <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s. Text-to-speech voices can't be recorded into the file.</span>
-      <span class="act"><button id="xVid">Record video</button></span></div>
+    <div class="exOpt"><span class="big">${ic('video')}</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.${P.frames.some(f => f.texts.some(t => t.tts)) ? ` <b>With voices</b> records your computer's sound too: when the browser asks, pick <b>Entire screen</b> and switch on <b>Share system audio</b>. Other sounds playing at the time get recorded as well.` : ''}</span>
+      <span class="act"><button id="xVid">Record video</button>${navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia ? '<button class="primary" id="xVidVoice">Record with voices</button>' : ''}</span></div>
     <div class="exOpt"><span class="big">${ic('file')}</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with the Open button.</span>
       <span class="act"><button id="xJson">Save story file</button></span></div>
     <div class="exOpt"><span class="big">${ic('image')}</span><b>Picture of this frame</b><span class="d">Frame ${cur + 1} as a PNG image.</span>
@@ -1579,7 +1579,8 @@ function openSaveDialog() {
   $('xClose').onclick = close;
   $('xJson').onclick = () => { download(new Blob([JSON.stringify(P)], {type:'application/json'}), fileBase() + '.sticktale.json'); toast('Story file saved'); close(); };
   $('xPng').onclick = () => { const o = document.createElement('canvas'); o.width = W; o.height = H; renderFrame(o.getContext('2d'), frame(), {}); o.toBlob(b => download(b, `${fileBase()}-frame${cur + 1}.png`)); toast('Picture saved'); close(); };
-  $('xVid').onclick = () => { close(); exportVideo(); };
+  $('xVid').onclick = () => { close(); exportVideo(false); };
+  if ($('xVidVoice')) $('xVidVoice').onclick = () => { close(); exportVideo(true); };
   $('xGif').onclick = async () => {
     const btns = $('modalBox').querySelectorAll('.exOpt button, .exOpt select'); btns.forEach(b => b.disabled = true);
     $('exProg').style.display = 'block'; gifCancel = false; $('exCancel').onclick = () => gifCancel = true;
@@ -1593,17 +1594,31 @@ function openSaveDialog() {
 }
 window.__buildGif = buildGif;
 
-function exportVideo() {
+let recMode = null; // null, 'silent' or 'voiced' while a video is being recorded
+async function exportVideo(withVoices) {
   if (playing) stopPlay();
   if (!cv.captureStream || !window.MediaRecorder) return toast('Video export is not supported in this browser');
-  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-  const mime = types.find(t => MediaRecorder.isTypeSupported(t)); if (!mime) return toast('No video format available');
-  const stream = cv.captureStream(30), rec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:5e6}), chunks = [];
+  let sound = null;
+  if (withVoices) {
+    // the browser's voices come from the computer's speech system, so the only way to record them is to record the computer's sound
+    try {
+      sound = await navigator.mediaDevices.getDisplayMedia({video:true, audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false, suppressLocalAudioPlayback:false}, systemAudio:'include', monitorTypeSurfaces:'include', selfBrowserSurface:'include'});
+    } catch (e) { return toast('Recording with voices was cancelled'); }
+    if (!sound.getAudioTracks().length) { sound.getTracks().forEach(t => t.stop()); alert('No sound was shared, so the voices can\'t be recorded.\n\nTry again: choose "Entire screen" and switch on "Share system audio".'); return; }
+    warmTTS();
+  }
+  const types = withVoices ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const mime = types.find(t => MediaRecorder.isTypeSupported(t)); if (!mime) { if (sound) sound.getTracks().forEach(t => t.stop()); return toast('No video format available'); }
+  const stream = cv.captureStream(30); if (sound) sound.getAudioTracks().forEach(t => stream.addTrack(t));
+  const rec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:5e6, audioBitsPerSecond:160000}), chunks = [];
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   let cancelled = false;
-  rec.onstop = () => { if (cancelled) return toast('Recording cancelled'); const blob = new Blob(chunks, {type:mime}); download(blob, fileBase() + (mime.includes('mp4') ? '.mp4' : '.webm')); toast('Video saved!'); };
+  const release = () => { if (sound) sound.getTracks().forEach(t => t.stop()); recMode = null; };
+  rec.onstop = () => { release(); if (cancelled) return toast('Recording cancelled'); const blob = new Blob(chunks, {type:mime}); download(blob, fileBase() + (withVoices ? '-with-voices' : '') + (mime.includes('mp4') ? '.mp4' : '.webm')); toast(withVoices ? 'Video with voices saved!' : 'Video saved!'); };
+  if (sound) sound.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if (playing && playing.rec) { cancelled = true; stopPlay(); } }));
+  recMode = withVoices ? 'voiced' : 'silent';
   rec.start(); startPlay(true, true); playing.rec = true; const loop = opt.loop; opt.loop = false;
-  playing.onEnd = () => { opt.loop = loop; const done = playing === null; setTimeout(() => rec.state !== 'inactive' && rec.stop(), 250); };
+  playing.onEnd = () => { opt.loop = loop; setTimeout(() => rec.state !== 'inactive' && rec.stop(), withVoices ? 700 : 250); };
   const pl = playing; cv.addEventListener('pointerdown', function c() { if (pl.fi < P.frames.length - 1) cancelled = true; cv.removeEventListener('pointerdown', c); }, {once:true});
 }
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
