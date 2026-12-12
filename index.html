@@ -840,7 +840,7 @@ function renderFrame(c, fr, o = {}) {
 // -------------------------------------------------------------- text to speech (the browser's built-in voices)
 const hasTTS = 'speechSynthesis' in window;
 const voiceList = () => hasTTS ? speechSynthesis.getVoices() : [];
-if (hasTTS) speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { if (sel && sel.kind === 'text') buildPanel(); });
+if (hasTTS) speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => buildPanel());
 // fast on-device voices first: online voices (like Chrome's "Google ..." ones) wait for the internet before speaking
 function defaultVoice() {
   const vs = voiceList(), lang = (navigator.language || 'en').slice(0, 2);
@@ -889,6 +889,16 @@ function warmTTS() { if (ttsWarm || !hasTTS) return; ttsWarm = true; const u = n
 addEventListener('pointerdown', warmTTS, {once:true, capture:true}); addEventListener('keydown', warmTTS, {once:true, capture:true});
 // a bubble that carries on over several frames is one line: its voice settings change everywhere it appears
 function setTTS(t, fields) { for (const f of P.frames) for (const x of f.texts) if (x.id === t.id && x !== t) for (const k of fields) { if (t[k] === undefined) delete x[k]; else x[k] = t[k]; } thumbsAll(); autosave(); }
+// copy voice / pitch / speed onto every text (or every text one character says)
+function voiceToAll(src, who, keys = ['voice', 'pitch', 'rate']) {
+  snap(); let n = 0;
+  for (const f of P.frames) for (const x of f.texts) if (who === undefined || x.att === who) {
+    for (const k of keys) { if (src[k] === undefined) delete x[k]; else x[k] = src[k]; }
+    n++;
+  }
+  const v = voiceList().find(x => x.name === src.voice);
+  toast(`${v ? v.name.replace(/^Microsoft |^Google /, '') : 'Default voice'} now used for ${n} text${n === 1 ? '' : 's'}`); buildPanel(); autosave();
+}
 function ttsAll(on) { snap(); let n = 0; for (const f of P.frames) for (const t of f.texts) { t.tts = on; n++; } toast(on ? `All ${n} texts will be read aloud` : 'Read-aloud turned off for all texts'); buildPanel(); render(); autosave(); }
 
 function drawHandles(c, fr) {
@@ -1214,6 +1224,8 @@ function buildPanel() {
       <div class="row"><span class="lbl">Pitch</span><input type="range" id="pPitch" min="0.3" max="2" step="0.1" value="${t.pitch || 1}"></div>
       <div class="row"><span class="lbl">Speed</span><input type="range" id="pRate" min="0.5" max="2" step="0.1" value="${t.rate || 1}"></div>
       <div class="ikrow"><button id="pHear"><i data-ic="play"></i> Hear it</button></div>
+      <div class="ikrow"><button id="vAll" title="Give every text in the story this voice, pitch and speed">This voice for ALL texts</button></div>
+      ${t.att && P.figs[t.att] ? `<div class="ikrow"><button id="vChar" title="Give everything this character says this voice, pitch and speed">For all of ${esc(P.figs[t.att].name)}'s lines</button></div>` : ''}
       <div class="ikrow"><button id="ttsAllOn">Read ALL aloud</button><button id="ttsAllOff">ALL silent</button></div>` : '<p class="hint">This browser has no text-to-speech voices.</p>'}
       <h3>Actions</h3><div class="grid2"><button id="aTCopy" title="Ctrl+C"><i data-ic="clip"></i> Copy</button><button id="aTPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste</button><button id="aTDup"><i data-ic="copy"></i> Duplicate</button><button id="aTNext"><i data-ic="cutafter"></i> Remove after this</button>
       <button id="aTDel" class="danger"><i data-ic="x"></i> ${isMulti() ? 'Picked frames' : 'This frame'}</button><button id="aTDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
@@ -1235,6 +1247,8 @@ function buildPanel() {
       $('pPitch').onchange = e => { snap(); t.pitch = +e.target.value; setTTS(t, ['pitch']); hushTTS(); speakText(t, true); };
       $('pRate').onchange = e => { snap(); t.rate = +e.target.value; setTTS(t, ['rate']); hushTTS(); speakText(t, true); };
       $('pHear').onclick = () => { hushTTS(); speakText(t, true); };
+      $('vAll').onclick = () => voiceToAll(t);
+      if ($('vChar')) $('vChar').onclick = () => voiceToAll(t, t.att);
       $('ttsAllOn').onclick = () => ttsAll(true); $('ttsAllOff').onclick = () => ttsAll(false);
     }
     $('aTNext').onclick = () => { snap(); let n = 0; for (let i = cur + 1; i < P.frames.length; i++) { const f = P.frames[i], k = f.texts.length; f.texts = f.texts.filter(x => x.id !== t.id); n += k - f.texts.length; } toast(n ? `Removed from ${n} later frame${n > 1 ? 's' : ''}` : 'Not in later frames'); changed(true); };
@@ -1246,7 +1260,8 @@ function buildPanel() {
   const cast = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
   el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}"><span data-pv="${d.id}"></span>${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
     ${fr.texts.map(t => `<button data-txt="${t.id}"><span data-tk="${t.kind}" data-w="24" data-h="17"></span>${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
-    ${hasTTS ? '<h3>Text to speech, every text</h3><div class="ikrow"><button id="ovTtsOn">Read all aloud</button><button id="ovTtsOff">All silent</button></div>' : ''}
+    ${hasTTS ? `<h3>Text to speech, every text</h3><div class="ikrow"><button id="ovTtsOn">Read all aloud</button><button id="ovTtsOff">All silent</button></div>
+    <div class="row"><span class="lbl">Voice for every text</span><select id="ovVoice"><option value="">(pick a voice)</option><option value="__default">Default (fast)</option>${voiceList().map(v => `<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft |^Google /, ''))} (${esc(v.lang)})${v.localService ? '' : ' · online'}</option>`).join('')}</select></div>` : ''}
     <div class="ikrow"><button id="ovPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste text${clipText ? ': “' + esc(clipText.text.split('\n')[0].slice(0, 18)) + '”' : ''}</button></div>
     <h3>Posing mode, every character</h3>
     <div class="ikrow"><button id="ikEvOff">Normal on all frames</button><button id="ikEvOn">IK on all frames</button></div>
@@ -1264,6 +1279,8 @@ function buildPanel() {
   hydrate(el);
   $('ovPaste').onclick = pasteButton;
   if ($('ovTtsOn')) { $('ovTtsOn').onclick = () => ttsAll(true); $('ovTtsOff').onclick = () => ttsAll(false); }
+  if ($('ovVoice')) $('ovVoice').onchange = e => { const val = e.target.value; if (!val) return;
+    const src = {voice:val === '__default' ? undefined : val}; voiceToAll(src, undefined, ['voice']); hushTTS(); speakText({text:'This is the new voice.', voice:src.voice, id:'_preview'}, true); };
   $('ikEvOff').onclick = () => setIK(null, false, true); $('ikEvOn').onclick = () => setIK(null, true, true);
   el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
   el.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => { sel = {kind:'text', id:b.dataset.txt}; buildPanel(); render(); });
@@ -1735,7 +1752,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
-  <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them. Lines are always spoken in full. With <b>Wait for voices</b> on, the animation keeps moving while someone talks and only holds if the bubble would disappear or the next voiced line would start before the line is finished.</li>
+  <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>This voice for ALL texts</b> gives every text the same voice, and <b>For all of …'s lines</b> gives one character their own voice. With nothing selected, <b>Voice for every text</b> changes them all at once. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them. Lines are always spoken in full. With <b>Wait for voices</b> on, the animation keeps moving while someone talks and only holds if the bubble would disappear or the next voiced line would start before the line is finished.</li>
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
