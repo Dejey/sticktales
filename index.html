@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StickTales — Stick Figure Story Animator</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#efe8dc; --panel:#fffdf8; --ink:#2b2622; --muted:#8a7f72; --line:#e2d8c8;
+  --accent:#ff7a1a; --accent2:#2f7df6; --red:#e0413a; --sel:#ffe3cc;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.35 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent);background:#fff7f0}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+button.primary:hover{background:#ff8b36}
+button.on{background:var(--sel);border-color:var(--accent)}
+button.danger{color:var(--red)}
+select,input[type=text],input[type=number],textarea{background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 7px}
+input[type=number]{width:58px}
+input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff}
+#app{display:grid;grid-template-rows:52px minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100vh}
+header > *{flex-shrink:0}
+header{display:flex;align-items:center;gap:8px;padding:0 12px;overflow-x:auto;overflow-y:hidden;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{white-space:nowrap;flex-shrink:0;font:900 21px/1 Georgia,serif;letter-spacing:-.5px;margin-right:6px;display:flex;align-items:center;gap:6px}
+.logo b{color:var(--accent)}
+#projName{width:190px;font-weight:600}
+.sep{width:1px;height:26px;background:var(--line);margin:0 2px}
+.grow{flex:1}
+label.chk{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none;white-space:nowrap}
+main{display:grid;grid-template-columns:232px minmax(0,1fr) 272px;min-height:0}
+@media (max-width:1150px){main{grid-template-columns:186px minmax(0,1fr) 232px} header{gap:5px} .logo{font-size:18px} label.chk{font-size:12px}}
+aside{background:var(--panel);overflow-y:auto;padding:10px}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+h3{margin:12px 0 6px;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+h3:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.grid2 button,.grid3 button{padding:5px 4px;font-size:13px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:4px}
+.tile span{font-size:19px;line-height:1}
+.bgs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.bgs button{padding:2px;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:1px}
+.bgs canvas{width:100%;border-radius:5px;display:block}
+.bgs button.on{outline:2px solid var(--accent)}
+#stage{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:12px;position:relative;overflow:hidden}
+#cv{background:#fff;box-shadow:0 6px 24px rgba(60,40,20,.18);border-radius:6px;touch-action:none;display:block}
+#playOverlay{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;padding:4px 12px;border-radius:20px;font-size:12px;display:none;pointer-events:none}
+.row{display:flex;align-items:center;gap:6px;margin:6px 0;flex-wrap:wrap}
+.row > .lbl{width:70px;color:var(--muted);font-size:12px}
+.row input[type=range]{flex:1}
+.row select{flex:1}
+textarea{width:100%;min-height:78px;resize:vertical}
+.exprs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.exprs button{padding:3px 2px;font-size:12px}
+.poses{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.poses button{padding:4px 2px;font-size:12px}
+.hint{color:var(--muted);font-size:12.5px}
+.hint kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px}
+.cast button{display:block;width:100%;text-align:left;margin-bottom:4px}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px 8px}
+#tlbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+#frameLbl{min-width:84px;text-align:center;font-weight:600}
+#strip{display:flex;gap:6px;overflow-x:auto;padding:3px 2px 6px;scroll-behavior:smooth}
+.thumb{flex:0 0 auto;position:relative;border:2px solid transparent;border-radius:7px;cursor:pointer;background:#fff}
+.thumb canvas{display:block;width:120px;height:67.5px;border-radius:5px}
+.thumb .n{position:absolute;left:3px;top:2px;font-size:10px;background:rgba(255,255,255,.85);border-radius:4px;padding:0 4px;font-weight:700}
+.thumb .h{position:absolute;right:3px;bottom:2px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:0 4px}
+.thumb.cur{border-color:var(--accent)}
+.thumb.playing{border-color:var(--accent2)}
+.thumb.addnew{display:flex;align-items:center;justify-content:center;width:124px;height:71.5px;border:2px dashed var(--line);color:var(--muted);font-size:13px}
+.thumb.addnew:hover{border-color:var(--accent);color:var(--accent)}
+#modal{position:fixed;inset:0;background:rgba(30,20,10,.45);display:none;align-items:center;justify-content:center;z-index:10}
+#modal .box{background:var(--panel);border-radius:14px;padding:20px 24px;max-width:560px;max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#modal h2{margin:0 0 8px;font-family:Georgia,serif}
+#modal li{margin:3px 0}
+.exOpt{display:grid;grid-template-columns:42px 1fr auto;gap:4px 12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:#fff}
+.exOpt .ic{font-size:28px;grid-row:span 2;text-align:center}
+.exOpt b{font-size:15px}
+.exOpt .d{grid-column:2;color:var(--muted);font-size:12.5px}
+.exOpt .act{grid-row:1 / span 2;grid-column:3;display:flex;gap:6px;align-items:center}
+#exProg{display:none;margin-top:10px}
+#exProg .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+#exProg .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+#toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#2b2622;color:#fff;padding:8px 16px;border-radius:20px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="logo">🎬 Stick<b>Tales</b></div>
+  <input id="projName" type="text" title="Story name">
+  <button id="bNew" title="Start a new empty story">New</button>
+  <button id="bSample" title="Load the example story">Example</button>
+  <button id="bOpen" title="Open a saved story file">📂 Open</button>
+  <button id="bSave" class="primary" title="Save as GIF, video, picture or story file (Ctrl+S)">💾 Save</button>
+  <div class="sep"></div>
+  <button id="bUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+  <button id="bRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+  <div class="sep"></div>
+  <label class="chk" title="Show the previous frame faintly (O)"><input type="checkbox" id="cOnion" checked> Onion skin</label>
+  <label class="chk" title="Text types out letter by letter when playing"><input type="checkbox" id="cType" checked> Typewriter</label>
+  <label class="chk" title="Pause on frames with new text long enough to read it"><input type="checkbox" id="cRead" checked> Reading time</label>
+  <label class="chk">FPS <input type="number" id="nFps" min="1" max="60" value="12"></label>
+  <div class="grow"></div>
+  <button id="bHelp">❓ Help</button>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</header>
+<main>
+  <aside id="left">
+    <h3>Characters</h3>
+    <div class="grid2" id="charBtns"></div>
+    <h3>Props</h3>
+    <div class="grid3" id="propBtns"></div>
+    <h3>Story text</h3>
+    <div class="grid2" id="textBtns"></div>
+    <h3>Scene</h3>
+    <div class="bgs" id="bgBtns"></div>
+    <div class="row" style="margin-top:8px"><button id="bBgAll" style="flex:1">Use scene on all frames</button></div>
+    <div class="row" id="bgColorRow" style="display:none"><span class="lbl">Color</span><input type="color" id="bgColor" value="#ffffff"></div>
+  </aside>
+  <section id="stage">
+    <canvas id="cv" width="960" height="540"></canvas>
+    <div id="playOverlay"></div>
+  </section>
+  <aside id="right"><div id="panel"></div></aside>
+</main>
+<footer>
+  <div id="tlbar">
+    <button id="bFirst" title="First frame (Home)">⏮</button>
+    <button id="bPrev" title="Previous frame (←)">◀</button>
+    <button id="bPlay" class="primary" title="Play / stop (Space)" style="min-width:86px">▶ Play</button>
+    <button id="bNext" title="Next frame (→)">▶</button>
+    <span id="frameLbl">1 / 1</span>
+    <label class="chk"><input type="checkbox" id="cLoop"> Loop</label>
+    <div class="sep"></div>
+    <button id="bAddFrame" class="primary" title="Copy this frame to a new frame after it (N)">＋ Next frame</button>
+    <label class="chk" title="New frames keep this frame's text"><input type="checkbox" id="cKeepText" checked> keep text</label>
+    <button id="bTween" title="Add smooth in-between frames from this frame to the next (T)">✨ Smooth</button>
+    <input type="number" id="nTween" min="1" max="12" value="3" title="How many in-between frames">
+    <button id="bDupFrame" title="Duplicate frame">⧉</button>
+    <button id="bMoveL" title="Move frame left">⇠</button>
+    <button id="bMoveR" title="Move frame right">⇢</button>
+    <button id="bDelFrame" class="danger" title="Delete this frame">🗑 Frame</button>
+    <div class="sep"></div>
+    <label class="chk" title="How many ticks this frame stays on screen">Hold <input type="number" id="nHold" min="1" max="240" value="1"></label>
+    <label class="chk">Effect <select id="sFx">
+      <option value="none">none</option><option value="shake">shake</option><option value="flash">flash</option>
+      <option value="fadein">fade in</option><option value="fadeout">fade out</option></select></label>
+  </div>
+  <div id="strip"></div>
+</footer>
+</div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// ====================================================================
+//  StickTales — a Pivot-style stick figure animator built for stories
+// ====================================================================
+const W = 960, H = 540, GROUND = 482, D = Math.PI / 180;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+const clone = o => JSON.parse(JSON.stringify(o));
+let uidN = Date.now() % 100000;
+const uid = p => p + (uidN++).toString(36);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const angDiff = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// -------------------------------------------------------------- figure types
+// Each segment goes from joint `p` to joint (index+1). Joint 0 is the root (orange handle).
+const HUMAN_SEGS = [
+  {p:0, len:60, ang:-90},           // 0 spine  hip -> neck (j1)
+  {p:1, len:32, ang:-90, circle:1}, // 1 head (j2)
+  {p:1, len:34, ang:105},           // 2 back upper arm (j3)
+  {p:3, len:32, ang:95},            // 3 back forearm (j4)
+  {p:1, len:34, ang:75},            // 4 front upper arm (j5)
+  {p:5, len:32, ang:85},            // 5 front forearm (j6)
+  {p:0, len:42, ang:97},            // 6 back thigh (j7)
+  {p:7, len:42, ang:92},            // 7 back shin (j8)
+  {p:0, len:42, ang:83},            // 8 front thigh (j9)
+  {p:9, len:42, ang:88},            // 9 front shin (j10)
+];
+const TYPES = {
+  stick: {kind:'body', label:'Stickman', segs:HUMAN_SEGS, head:1, faceOff:90},
+  dog: {kind:'body', label:'Dog', head:2, faceOff:100, segs:[
+    {p:0, len:56, ang:0},            // 0 spine back hip -> shoulder (j1)
+    {p:1, len:22, ang:-60},          // 1 neck (j2)
+    {p:2, len:28, ang:-10, circle:1},// 2 head (j3)
+    {p:1, len:24, ang:100}, {p:4, len:22, ang:85},   // front legs
+    {p:1, len:24, ang:80},  {p:6, len:22, ang:95},
+    {p:0, len:24, ang:100}, {p:8, len:22, ang:80},   // back legs
+    {p:0, len:24, ang:80},  {p:10, len:22, ang:100},
+    {p:0, len:26, ang:-140},         // tail
+  ]},
+  cat: {kind:'body', label:'Cat', head:2, faceOff:95, segs:[
+    {p:0, len:46, ang:0}, {p:1, len:14, ang:-70}, {p:2, len:24, ang:-15, circle:1},
+    {p:1, len:20, ang:95}, {p:4, len:18, ang:88}, {p:1, len:20, ang:82}, {p:6, len:18, ang:92},
+    {p:0, len:20, ang:98}, {p:8, len:18, ang:84}, {p:0, len:20, ang:82}, {p:10, len:18, ang:96},
+    {p:0, len:26, ang:-120}, {p:12, len:22, ang:-70},
+  ]},
+  bird: {kind:'body', label:'Bird', head:1, faceOff:90, segs:[
+    {p:0, len:16, ang:-80}, {p:1, len:22, ang:-80, circle:1},
+    {p:0, len:30, ang:-150}, {p:3, len:26, ang:-170},   // wing
+    {p:0, len:30, ang:-30}, {p:5, len:26, ang:-10},     // wing
+    {p:0, len:14, ang:100}, {p:0, len:14, ang:80},       // legs
+    {p:0, len:18, ang:170},                               // tail
+  ]},
+};
+// props: root at base (or center) + one rotate/size handle. draw(ctx,L,fig) in local coords, up = -y
+const PROPS = {
+  ball:  {label:'Ball',  icon:'⚽', len:18, color:'#e8452e', center:1, draw(c,L,f){
+    c.beginPath(); c.arc(0,0,L,0,7); c.fillStyle=f.color; c.fill(); c.lineWidth=2.5; c.strokeStyle='#222'; c.stroke();
+    c.beginPath(); c.moveTo(-L,0); c.quadraticCurveTo(0,L*.5,L,0); c.moveTo(0,-L); c.quadraticCurveTo(-L*.4,0,0,L); c.lineWidth=2; c.stroke();}},
+  sword: {label:'Sword', icon:'🗡', len:90, color:'#c9d3dd', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#333'; c.lineWidth=2;
+    c.beginPath(); c.moveTo(-L*.06,-L*.2); c.lineTo(-L*.06,-L*.92); c.lineTo(0,-L*1.04); c.lineTo(L*.06,-L*.92); c.lineTo(L*.06,-L*.2); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='#8a5a2b'; c.fillRect(-L*.2,-L*.22,L*.4,L*.07); c.strokeRect(-L*.2,-L*.22,L*.4,L*.07);
+    c.fillRect(-L*.04,-L*.15,L*.08,L*.17); c.beginPath(); c.arc(0,L*.05,L*.05,0,7); c.fill();}},
+  box:   {label:'Box', icon:'📦', len:60, color:'#c8904f', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#4a3218'; c.lineWidth=2.5; c.fillRect(-L/2,-L,L,L); c.strokeRect(-L/2,-L,L,L);
+    c.beginPath(); c.moveTo(-L/2,-L); c.lineTo(L/2,0); c.moveTo(L/2,-L); c.lineTo(-L/2,0); c.lineWidth=1.5; c.stroke();}},
+  chair: {label:'Chair', icon:'🪑', len:96, color:'#9a6234', draw(c,L,f){
+    c.strokeStyle=f.color; c.lineCap='round'; c.lineWidth=L*.07;
+    c.beginPath(); c.moveTo(-L*.3,0); c.lineTo(-L*.3,-L*.45); c.lineTo(L*.3,-L*.45); c.lineTo(L*.3,0);
+    c.moveTo(-L*.3,-L*.45); c.lineTo(-L*.36,-L); c.stroke();}},
+  table: {label:'Table', icon:'🟫', len:80, color:'#9a6234', draw(c,L,f){
+    c.fillStyle=f.color; c.fillRect(-L*.8,-L,L*1.6,L*.12); c.fillRect(-L*.7,-L*.9,L*.1,L*.9); c.fillRect(L*.6,-L*.9,L*.1,L*.9);}},
+  car:   {label:'Car', icon:'🚗', len:60, color:'#2f7df6', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#222'; c.lineWidth=2.5;
+    c.beginPath(); c.moveTo(-1.7*L,-.35*L); c.lineTo(-1.7*L,-.95*L); c.lineTo(-.9*L,-1.05*L); c.lineTo(-.5*L,-1.6*L); c.lineTo(.7*L,-1.6*L);
+    c.lineTo(1.15*L,-1.05*L); c.lineTo(1.75*L,-.95*L); c.lineTo(1.75*L,-.35*L); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='#bfe3ff'; c.beginPath(); c.moveTo(-.4*L,-1.48*L); c.lineTo(.05*L,-1.48*L); c.lineTo(.05*L,-1.08*L); c.lineTo(-.72*L,-1.08*L); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(.2*L,-1.48*L); c.lineTo(.64*L,-1.48*L); c.lineTo(.95*L,-1.08*L); c.lineTo(.2*L,-1.08*L); c.closePath(); c.fill();
+    for(const wx of [-1.05,1.1]){ c.beginPath(); c.arc(wx*L,-.35*L,.35*L,0,7); c.fillStyle='#222'; c.fill(); c.beginPath(); c.arc(wx*L,-.35*L,.15*L,0,7); c.fillStyle='#ccc'; c.fill(); }}},
+  tree:  {label:'Tree', icon:'🌳', len:170, color:'#3e9b4a', draw(c,L,f){
+    c.fillStyle='#7a4f2a'; c.fillRect(-L*.06,-L*.55,L*.12,L*.55);
+    c.fillStyle=f.color; for(const [x,y,r] of [[0,-.75,.28],[-.2,-.6,.2],[.2,-.6,.2],[-.12,-.92,.18],[.13,-.9,.18]]){ c.beginPath(); c.arc(x*L,y*L,r*L,0,7); c.fill(); }}},
+  house: {label:'House', icon:'🏠', len:150, color:'#f2d7a6', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#5a3d22'; c.lineWidth=3; c.fillRect(-L*.55,-L*.65,L*1.1,L*.65); c.strokeRect(-L*.55,-L*.65,L*1.1,L*.65);
+    c.fillStyle='#b8442f'; c.beginPath(); c.moveTo(-L*.68,-L*.63); c.lineTo(0,-L*1.05); c.lineTo(L*.68,-L*.63); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='#7a4f2a'; c.fillRect(-L*.1,-L*.36,L*.2,L*.36); c.fillStyle='#bfe3ff'; c.fillRect(L*.22,-L*.48,L*.2,L*.18); c.fillRect(-L*.42,-L*.48,L*.2,L*.18);}},
+  rock:  {label:'Rock', icon:'🪨', len:40, color:'#8d8a84', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#4a4844'; c.lineWidth=2.5; c.beginPath(); c.moveTo(-L*1.2,0); c.quadraticCurveTo(-L*1.2,-L,-L*.2,-L); c.quadraticCurveTo(L*1.1,-L*1.05,L*1.2,0); c.closePath(); c.fill(); c.stroke();}},
+  heart: {label:'Heart', icon:'❤️', len:36, color:'#ff3d6e', center:1, draw(c,L,f){
+    c.fillStyle=f.color; c.beginPath(); c.moveTo(0,L*.9); c.bezierCurveTo(-L*1.6,-L*.2,-L*.7,-L*1.3,0,-L*.45); c.bezierCurveTo(L*.7,-L*1.3,L*1.6,-L*.2,0,L*.9); c.fill();}},
+  star:  {label:'Star', icon:'⭐', len:30, color:'#ffc62e', center:1, draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#a07000'; c.lineWidth=2; c.beginPath();
+    for(let i=0;i<10;i++){const r=i%2?L*.45:L, a=-Math.PI/2+i*Math.PI/5; c.lineTo(Math.cos(a)*r,Math.sin(a)*r);} c.closePath(); c.fill(); c.stroke();}},
+  cookie:{label:'Cookie', icon:'🍪', len:14, color:'#d69a4c', center:1, draw(c,L,f){
+    c.fillStyle=f.color; c.beginPath(); c.arc(0,0,L,0,7); c.fill(); c.fillStyle='#4a2a12';
+    for(const [x,y] of [[-.4,-.3],[.3,-.4],[.1,.3],[-.3,.4],[.5,.2]]){ c.beginPath(); c.arc(x*L,y*L,L*.13,0,7); c.fill(); }}},
+  phone: {label:'Phone', icon:'📱', len:22, color:'#222', center:1, draw(c,L,f){
+    c.fillStyle=f.color; c.beginPath(); c.roundRect(-L*.5,-L,L,L*2,L*.15); c.fill(); c.fillStyle='#7fc7ff'; c.fillRect(-L*.4,-L*.85,L*.8,L*1.6);}},
+  door:  {label:'Door', icon:'🚪', len:180, color:'#8b5a2b', draw(c,L,f){
+    c.fillStyle=f.color; c.strokeStyle='#3d2610'; c.lineWidth=3; c.fillRect(-L*.25,-L,L*.5,L); c.strokeRect(-L*.25,-L,L*.5,L);
+    c.fillStyle='#f0c040'; c.beginPath(); c.arc(L*.17,-L*.48,L*.03,0,7); c.fill();}},
+};
+for (const k in PROPS) TYPES[k] = Object.assign({kind:'prop', segs:[{p:0, len:PROPS[k].len, ang:-90}]}, PROPS[k]);
+// descendant lists so rotating a limb carries its children (Pivot style)
+for (const k in TYPES) {
+  const T = TYPES[k]; T.desc = T.segs.map(() => []);
+  T.segs.forEach((g, j) => { let s = g.p - 1; while (s >= 0) { T.desc[s].push(j); s = T.segs[s].p - 1; } });
+}
+
+// -------------------------------------------------------------- poses (stickman, facing right)
+const POSES = {
+  stand:  [-90,-90,105,95,75,85,97,92,83,88],
+  walk1:  [-88,-88,122,102,58,38,115,128,66,96],
+  walk2:  [-88,-88,58,38,122,102,66,96,115,128],
+  run:    [-72,-70,148,108,25,-50,135,170,40,105],
+  sit:    [-90,-90,70,10,60,5,0,90,-5,90],
+  wave:   [-90,-90,105,95,-30,-95,97,92,83,88],
+  cheer:  [-92,-92,-125,-105,-55,-75,100,90,80,90],
+  point:  [-90,-90,105,95,2,0,97,92,83,88],
+  think:  [-90,-95,105,95,120,-55,97,92,83,88],
+  shrug:  [-90,-90,150,-120,30,-60,97,92,83,88],
+  kick:   [-100,-100,160,140,30,60,95,90,15,5],
+  punch:  [-80,-80,150,60,0,0,115,100,60,95],
+  jump:   [-90,-90,-130,-100,-50,-80,60,135,40,120],
+  scared: [-100,-110,-150,-120,-30,-60,110,95,70,85],
+  sad:    [-82,-55,95,92,85,88,95,92,85,88],
+  hug:    [-90,-90,30,-10,20,-20,97,92,83,88],
+  lie:    [180,180,160,170,200,190,2,0,-3,0],
+  hands:  [-90,-90,130,30,50,150,97,92,83,88],
+};
+const POSE_LABELS = {stand:'Stand',walk1:'Walk A',walk2:'Walk B',run:'Run',sit:'Sit',wave:'Wave',cheer:'Cheer',point:'Point',think:'Think',
+  shrug:'Shrug',kick:'Kick',punch:'Punch',jump:'Jump',scared:'Scared',sad:'Slump',hug:'Reach',lie:'Lie down',hands:'Hands on hips'};
+const EXPRS = ['none','happy','sad','angry','surprised','talk','laugh','scared','sleepy','love','smirk','meh'];
+const EXPR_ICON = {none:'○',happy:'🙂',sad:'🙁',angry:'😠',surprised:'😮',talk:'🗣',laugh:'😆',scared:'😨',sleepy:'😴',love:'😍',smirk:'😏',meh:'😐'};
+const HAIRS = ['none','spiky','short','long','ponytail','bun','curly','pigtails'];
+const HATS = ['none','cap','tophat','crown','party','bow','helmet','beanie','wizard'];
+const OUTFITS = ['none','dress','tie','cape','scarf','belt'];
+
+// -------------------------------------------------------------- text kinds
+const TEXT_KINDS = {
+  speech:   {label:'Speech',    icon:'💬', tail:1},
+  thought:  {label:'Thought',   icon:'💭', tail:1},
+  shout:    {label:'Shout',     icon:'🗯', tail:1},
+  whisper:  {label:'Whisper',   icon:'🤫', tail:1},
+  caption:  {label:'Caption',   icon:'📝'},
+  narration:{label:'Narration', icon:'🎙'},
+  title:    {label:'Title card',icon:'🎬'},
+  sfx:      {label:'Sound FX',  icon:'💥'},
+};
+const BUBBLE_FONT = '"Comic Sans MS","Chalkboard SE","Comic Neue","Segoe Print",cursive';
+
+// -------------------------------------------------------------- backgrounds
+let rngS = 1; const rnd = () => (rngS = (rngS * 16807) % 2147483647) / 2147483647;
+function sky(c, a, b) { const g = c.createLinearGradient(0, 0, 0, GROUND); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+function cloud(c, x, y, s) { c.fillStyle = 'rgba(255,255,255,.95)'; for (const [dx, dy, r] of [[0,0,26],[28,-10,30],[58,0,24],[30,8,24]]) { c.beginPath(); c.arc(x+dx*s, y+dy*s, r*s, 0, 7); c.fill(); } }
+function stars(c, n, maxY) { rngS = 7; c.fillStyle = '#fff'; for (let i = 0; i < n; i++) { c.globalAlpha = .3 + rnd() * .7; c.fillRect(rnd()*W, rnd()*maxY, 1.5+rnd()*1.5, 1.5+rnd()*1.5); } c.globalAlpha = 1; }
+function pine(c, x, base, h, col, snow) {
+  c.fillStyle = '#5a3b20'; c.fillRect(x-5, base-h*.18, 10, h*.18);
+  for (let i = 0; i < 3; i++) { const y0 = base-h*.15-i*h*.25, w = h*(.36-i*.08);
+    c.fillStyle = col; c.beginPath(); c.moveTo(x-w, y0); c.lineTo(x, y0-h*.42); c.lineTo(x+w, y0); c.fill();
+    if (snow) { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x-w*.35, y0-h*.28); c.lineTo(x, y0-h*.42); c.lineTo(x+w*.35, y0-h*.28); c.fill(); } }
+}
+const BGS = {
+  white:  {label:'Blank', draw(c){ c.fillStyle='#fff'; c.fillRect(0,0,W,H); }},
+  color:  {label:'Color', draw(c,f){ c.fillStyle=(f&&f.bgColor)||'#ffffff'; c.fillRect(0,0,W,H); }},
+  park:   {label:'Park', draw(c){
+    sky(c,'#7cc4ff','#d9f0ff'); c.fillStyle='#ffe066'; c.beginPath(); c.arc(820,90,42,0,7); c.fill();
+    cloud(c,120,90,1); cloud(c,480,60,.8); cloud(c,640,130,.6);
+    c.fillStyle='#8fd16e'; c.beginPath(); c.moveTo(0,GROUND-60); c.quadraticCurveTo(250,GROUND-140,520,GROUND-50); c.quadraticCurveTo(760,GROUND-120,W,GROUND-70); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#6cbf4f'; c.fillRect(0,GROUND,W,H-GROUND);
+    c.fillStyle='#7a4f2a'; c.fillRect(60,GROUND-150,16,150); c.fillStyle='#3e9b4a';
+    for (const [x,y,r] of [[68,-170,52],[30,-140,38],[105,-140,40]]) { c.beginPath(); c.arc(x,GROUND+y,r,0,7); c.fill(); }
+    c.fillStyle='#5aa83f'; rngS=3; for (let i=0;i<70;i++){ const x=rnd()*W, y=GROUND+4+rnd()*(H-GROUND-8); c.fillRect(x,y,2,6); }}},
+  city:   {label:'City', draw(c){
+    sky(c,'#ff9a6b','#ffd9a0'); rngS=11; let x=0;
+    while (x < W) { const w=60+rnd()*70, h=120+rnd()*230; c.fillStyle=`hsl(${230+rnd()*30},18%,${28+rnd()*12}%)`; c.fillRect(x,GROUND-h,w-4,h);
+      c.fillStyle='rgba(255,230,140,.8)'; for (let yy=GROUND-h+12; yy<GROUND-20; yy+=22) for (let xx=x+8; xx<x+w-16; xx+=16) if (rnd()<.55) c.fillRect(xx,yy,8,11);
+      x += w; }
+    c.fillStyle='#6d6a70'; c.fillRect(0,GROUND,W,H-GROUND); c.fillStyle='#9c99a0'; c.fillRect(0,GROUND,W,8);
+    c.fillStyle='#e8e2c8'; for (let i=0;i<W;i+=90) c.fillRect(i+20,GROUND+34,46,6); }},
+  room:   {label:'Room', draw(c){
+    c.fillStyle='#f3dfc1'; c.fillRect(0,0,W,GROUND); c.fillStyle='#e9d1ad'; for (let x=0;x<W;x+=48) c.fillRect(x,0,24,GROUND);
+    c.fillStyle='#a06a3c'; c.fillRect(0,GROUND,W,H-GROUND); c.strokeStyle='#8a5a30'; c.lineWidth=2; for (let x=0;x<W;x+=80){ c.beginPath(); c.moveTo(x,GROUND); c.lineTo(x-30,H); c.stroke(); }
+    c.fillStyle='#fff'; c.fillRect(0,GROUND-14,W,14);
+    c.fillStyle='#fff'; c.fillRect(600,110,190,150); c.fillStyle='#9fd6ff'; c.fillRect(610,120,80,130); c.fillRect(700,120,80,130);
+    c.fillStyle='#d6503f'; c.fillRect(590,100,30,190); c.fillRect(780,100,30,190);
+    c.fillStyle='#6b4a2a'; c.fillRect(160,130,120,90); c.fillStyle='#ffd27a'; c.fillRect(170,140,100,70); c.fillStyle='#ff8a3d'; c.beginPath(); c.arc(220,180,20,0,7); c.fill(); }},
+  kitchen:{label:'Kitchen', draw(c){
+    c.fillStyle='#d8eef0'; c.fillRect(0,0,W,GROUND); c.fillStyle='#fff';
+    for (let y=230;y<GROUND-110;y+=24) for (let x=(y/24%2)*24;x<W;x+=48) c.fillRect(x,y,22,22);
+    c.fillStyle='#e7e2da'; for (let x=0;x<W;x+=64){ c.fillRect(x,GROUND,32,H-GROUND); } c.fillStyle='#cfc8bd'; for (let x=32;x<W;x+=64) c.fillRect(x,GROUND,32,H-GROUND);
+    c.fillStyle='#7aa6c2'; c.fillRect(0,GROUND-110,W*.55,110); c.fillStyle='#e9e2d4'; c.fillRect(0,GROUND-120,W*.55,12);
+    c.fillStyle='#5e8fb0'; for (let x=20;x<W*.55;x+=130) { c.fillRect(x,GROUND-100,110,90); c.fillStyle='#fff'; c.fillRect(x+48,GROUND-80,14,4); c.fillStyle='#5e8fb0'; }
+    c.fillStyle='#7aa6c2'; c.fillRect(60,40,330,120); c.fillStyle='#5e8fb0'; c.fillRect(70,50,150,100); c.fillRect(230,50,150,100);
+    c.fillStyle='#eee'; c.fillRect(760,GROUND-260,150,260); c.fillStyle='#ccc'; c.fillRect(760,GROUND-170,150,4); c.fillRect(770,GROUND-240,6,50); c.fillRect(770,GROUND-150,6,60); }},
+  school: {label:'School', draw(c){
+    c.fillStyle='#f0e6b8'; c.fillRect(0,0,W,GROUND); c.fillStyle='#8a5a30'; c.fillRect(170,70,620,250); c.fillStyle='#2f5d43'; c.fillRect(182,82,596,226);
+    c.strokeStyle='rgba(255,255,255,.75)'; c.lineWidth=2; c.font='28px '+BUBBLE_FONT; c.fillStyle='rgba(255,255,255,.8)'; c.fillText('2 + 2 = 4',230,140); c.fillText('ABC',560,150);
+    c.beginPath(); c.moveTo(230,220); c.quadraticCurveTo(320,170,420,240); c.stroke();
+    c.fillStyle='#b9b0a0'; c.fillRect(0,GROUND,W,H-GROUND); c.fillStyle='#8a5a30'; c.fillRect(0,GROUND-12,W,12);
+    c.fillStyle='#fff'; c.beginPath(); c.arc(880,90,36,0,7); c.fill(); c.strokeStyle='#333'; c.lineWidth=3; c.stroke(); c.beginPath(); c.moveTo(880,90); c.lineTo(880,66); c.moveTo(880,90); c.lineTo(896,98); c.stroke(); }},
+  night:  {label:'Night', draw(c){
+    sky(c,'#0b1440','#2a3a7a'); stars(c,120,GROUND-60); c.fillStyle='#fffbe0'; c.beginPath(); c.arc(790,100,40,0,7); c.fill(); c.fillStyle='#1a2a5e'; c.beginPath(); c.arc(775,88,36,0,7); c.fill();
+    c.fillStyle='#1d3a2a'; c.beginPath(); c.moveTo(0,GROUND-50); c.quadraticCurveTo(300,GROUND-120,600,GROUND-40); c.quadraticCurveTo(800,GROUND-90,W,GROUND-50); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#24452f'; c.fillRect(0,GROUND,W,H-GROUND); }},
+  beach:  {label:'Beach', draw(c){
+    sky(c,'#5fc8ff','#c9f1ff'); c.fillStyle='#fff3a0'; c.beginPath(); c.arc(140,90,44,0,7); c.fill(); cloud(c,600,70,.9);
+    c.fillStyle='#2b8fd6'; c.fillRect(0,GROUND-120,W,80); c.fillStyle='#57b3ee'; c.fillRect(0,GROUND-120,W,10);
+    c.fillStyle='#fff'; for (let x=0;x<W;x+=70) { c.beginPath(); c.ellipse(x+30,GROUND-42,30,5,0,0,7); c.fill(); }
+    c.fillStyle='#f3d98d'; c.fillRect(0,GROUND-40,W,H); c.fillStyle='#e6c56d'; rngS=5; for (let i=0;i<90;i++) c.fillRect(rnd()*W,GROUND-30+rnd()*90,3,2); }},
+  forest: {label:'Forest', draw(c){
+    sky(c,'#a8d8b0','#e3f3d9'); rngS=9;
+    for (let i=0;i<14;i++) pine(c, rnd()*W, GROUND-30, 160+rnd()*100, '#4f8a5b');
+    for (let i=0;i<9;i++) pine(c, rnd()*W, GROUND+10, 220+rnd()*120, '#2f6b3c');
+    c.fillStyle='#5d8c3a'; c.fillRect(0,GROUND,W,H-GROUND); }},
+  snow:   {label:'Snow', draw(c){
+    sky(c,'#b7c9e2','#eef3fa'); rngS=13; for (let i=0;i<8;i++) pine(c, rnd()*W, GROUND-20, 170+rnd()*80, '#365e4a', 1);
+    c.fillStyle='#fff'; c.beginPath(); c.moveTo(0,GROUND-20); c.quadraticCurveTo(480,GROUND-70,W,GROUND-15); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#fff'; for (let i=0;i<80;i++){ c.beginPath(); c.arc(rnd()*W,rnd()*GROUND,1+rnd()*2.5,0,7); c.fill(); } }},
+  desert: {label:'Desert', draw(c){
+    sky(c,'#ffb35c','#ffe7b0'); c.fillStyle='#fff6c8'; c.beginPath(); c.arc(480,150,60,0,7); c.fill();
+    c.fillStyle='#e9b062'; c.beginPath(); c.moveTo(0,GROUND-60); c.quadraticCurveTo(220,GROUND-130,460,GROUND-50); c.quadraticCurveTo(700,GROUND-110,W,GROUND-40); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#f0c27a'; c.fillRect(0,GROUND,W,H-GROUND);
+    c.strokeStyle='#3e8a4a'; c.lineCap='round'; c.lineWidth=18; c.beginPath(); c.moveTo(800,GROUND); c.lineTo(800,GROUND-120); c.moveTo(800,GROUND-60); c.lineTo(830,GROUND-60); c.lineTo(830,GROUND-95); c.moveTo(800,GROUND-75); c.lineTo(772,GROUND-75); c.lineTo(772,GROUND-105); c.stroke(); c.lineCap='butt'; }},
+  space:  {label:'Space', draw(c){
+    c.fillStyle='#05060f'; c.fillRect(0,0,W,H); stars(c,220,H); c.fillStyle='#4aa3ff'; c.beginPath(); c.arc(760,130,70,0,7); c.fill();
+    c.fillStyle='#2fbf71'; c.beginPath(); c.ellipse(740,115,30,20,.4,0,7); c.fill(); c.ellipse(790,155,22,14,-.3,0,7); c.fill();
+    c.fillStyle='#b9b6ad'; c.beginPath(); c.moveTo(0,GROUND-10); c.quadraticCurveTo(480,GROUND-50,W,GROUND-10); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#9a978e'; rngS=17; for (let i=0;i<14;i++){ c.beginPath(); c.ellipse(rnd()*W, GROUND+10+rnd()*40, 10+rnd()*20, 4+rnd()*5,0,0,7); c.fill(); } }},
+  stage:  {label:'Stage', draw(c){
+    c.fillStyle='#1a1016'; c.fillRect(0,0,W,H); const g=c.createRadialGradient(480,GROUND-60,10,480,GROUND-60,320); g.addColorStop(0,'rgba(255,240,190,.55)'); g.addColorStop(1,'rgba(255,240,190,0)'); c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.fillStyle='#6b3a1f'; c.fillRect(0,GROUND,W,H-GROUND); c.fillStyle='#8a4c28'; c.fillRect(0,GROUND,W,6);
+    c.fillStyle='#a3162a'; c.fillRect(0,0,W,46); for (let i=0;i<2;i++){ const x0=i?W-150:0; c.fillRect(x0,0,150,GROUND); c.fillStyle='#7d0f1f'; for (let x=x0+12;x<x0+150;x+=30) c.fillRect(x,0,8,GROUND); c.fillStyle='#a3162a'; } }},
+  sunset: {label:'Sunset', draw(c){
+    sky(c,'#5b2a86','#ff8a50'); c.fillStyle='#ffd166'; c.beginPath(); c.arc(480,GROUND-30,90,0,7); c.fill();
+    c.fillStyle='#2a1a3a'; c.beginPath(); c.moveTo(0,GROUND-80); c.lineTo(180,GROUND-170); c.lineTo(330,GROUND-60); c.lineTo(520,GROUND-150); c.lineTo(700,GROUND-50); c.lineTo(860,GROUND-140); c.lineTo(W,GROUND-90); c.lineTo(W,H); c.lineTo(0,H); c.fill();
+    c.fillStyle='#1c1028'; c.fillRect(0,GROUND,W,H-GROUND); }},
+};
+const bgCache = {};
+function drawBg(c, frame) {
+  const id = BGS[frame.bg] ? frame.bg : 'white';
+  if (id === 'color') { BGS.color.draw(c, frame); return; }
+  if (!bgCache[id]) { const o = document.createElement('canvas'); o.width = W; o.height = H; BGS[id].draw(o.getContext('2d')); bgCache[id] = o; }
+  c.drawImage(bgCache[id], 0, 0);
+}
+
+// -------------------------------------------------------------- project state
+let P, cur = 0, sel = null;
+let undoStack = [], redoStack = [];
+const opt = {onion:true, type:true, read:true, loop:false, keepText:true};
+
+function newProject(name) {
+  return {v:1, name:name || 'My Story', fps:12, figs:{}, frames:[{id:uid('f'), hold:1, bg:'park', fx:'none', poses:[], texts:[]}]};
+}
+function addFigDef(type, o = {}) {
+  const T = TYPES[type], id = uid('g');
+  const def = {id, type, name: o.name || T.label, color: o.color || (T.kind === 'prop' ? T.color : '#1b1b1b'), thick: o.thick || 7,
+    scale: o.scale || 1, hair: o.hair || 'none', hairColor: o.hairColor || '#5b3416', hat: o.hat || 'none', hatColor: o.hatColor || '#d33a2c', outfit: o.outfit || 'none', outfitColor: o.outfitColor || '#e65b9a'};
+  P.figs[id] = def; return def;
+}
+function makePose(def, x, y, angs) {
+  const T = TYPES[def.type];
+  return {f:def.id, x, y, a: angs ? angs.slice() : T.segs.map(g => g.ang), expr: T.kind === 'body' ? 'happy' : 'none', look: 0};
+}
+const frame = () => P.frames[cur];
+const findPose = (fr, id) => fr.poses.find(p => p.f === id);
+const findText = (fr, id) => fr.texts.find(t => t.id === id);
+
+function joints(pose) {
+  const def = P.figs[pose.f], T = TYPES[def.type], s = def.scale, J = [[pose.x, pose.y]];
+  T.segs.forEach((g, i) => { const p = J[g.p], r = pose.a[i] * D; J.push([p[0] + Math.cos(r) * g.len * s, p[1] + Math.sin(r) * g.len * s]); });
+  return J;
+}
+function headInfo(pose, J) {
+  const def = P.figs[pose.f], T = TYPES[def.type];
+  J = J || joints(pose);
+  if (T.kind === 'prop') { const len = T.segs[0].len * def.scale; return T.center ? {x:J[0][0], y:J[0][1], r:len} : {x:(J[0][0]+J[1][0])/2, y:(J[0][1]+J[1][1])/2 - 0, r:len/2}; }
+  const g = T.segs[T.head], a = J[g.p], b = J[T.head + 1];
+  return {x:(a[0]+b[0])/2, y:(a[1]+b[1])/2, r:g.len * def.scale / 2, ang:pose.a[T.head]};
+}
+function groundPose(pose) {
+  const def = P.figs[pose.f], T = TYPES[def.type];
+  if (T.kind === 'prop') { pose.y = T.center ? GROUND - T.segs[0].len * def.scale : GROUND; return; }
+  const J = joints(pose); let my = -1e9; for (const j of J) my = Math.max(my, j[1]);
+  pose.y += GROUND - my - def.thick * def.scale / 2;
+}
+
+// -------------------------------------------------------------- drawing figures
+function faceColor(hex) {
+  const n = parseInt((hex || '#000').slice(1), 16); const r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+  return (r * .299 + g * .587 + b * .114) > 150 ? '#1b1b1b' : '#ffffff';
+}
+function drawFace(c, r, expr, look, fc, def) {
+  const ox = look * r * .28, ey = -r * .12, ex = r * .33, er = Math.max(1.2, r * .11);
+  c.fillStyle = fc; c.strokeStyle = fc; c.lineWidth = Math.max(1.4, r * .1); c.lineCap = 'round';
+  const dot = (x, y, rr = er) => { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); };
+  const eyes = () => { dot(ox - ex, ey); dot(ox + ex, ey); };
+  const arc = (x, y, rr, a0, a1) => { c.beginPath(); c.arc(x, y, rr, a0, a1); c.stroke(); };
+  const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  if (def && def.type === 'dog') { c.save(); c.fillStyle = def.color; c.beginPath(); c.ellipse(-r*.95,-r*.2,r*.35,r*.75,.35,0,7); c.ellipse(r*.95,-r*.2,r*.35,r*.75,-.35,0,7); c.fill(); c.restore(); dot(ox, r*.32, r*.16); }
+  if (def && def.type === 'cat') { c.save(); c.fillStyle = def.color; c.beginPath(); c.moveTo(-r*.9,-r*.45); c.lineTo(-r*.75,-r*1.35); c.lineTo(-r*.2,-r*.85); c.moveTo(r*.9,-r*.45); c.lineTo(r*.75,-r*1.35); c.lineTo(r*.2,-r*.85); c.fill(); c.restore();
+    c.lineWidth = Math.max(1, r*.05); for (const s of [-1,1]) { line(ox+s*r*.25, r*.3, ox+s*r*.95, r*.2); line(ox+s*r*.25, r*.38, ox+s*r*.95, r*.45); } c.lineWidth = Math.max(1.4, r*.1); }
+  if (def && def.type === 'bird') { c.save(); c.fillStyle = '#ffb020'; c.beginPath(); const bd = look || 1; c.moveTo(ox + bd*r*.55, -r*.1); c.lineTo(ox + bd*r*1.35, r*.08); c.lineTo(ox + bd*r*.55, r*.3); c.fill(); c.restore(); }
+  switch (expr) {
+    case 'none': return;
+    case 'happy': eyes(); arc(ox, r*.12, r*.38, .15*Math.PI, .85*Math.PI); break;
+    case 'sad': eyes(); arc(ox, r*.68, r*.34, 1.2*Math.PI, 1.8*Math.PI); line(ox-ex-r*.15, ey-r*.32, ox-ex+r*.15, ey-r*.42); line(ox+ex+r*.15, ey-r*.32, ox+ex-r*.15, ey-r*.42); break;
+    case 'angry': eyes(); line(ox-ex-r*.18, ey-r*.42, ox-ex+r*.18, ey-r*.22); line(ox+ex+r*.18, ey-r*.42, ox+ex-r*.18, ey-r*.22); arc(ox, r*.7, r*.3, 1.25*Math.PI, 1.75*Math.PI); break;
+    case 'surprised': c.beginPath(); c.arc(ox-ex, ey, er*1.7, 0, 7); c.stroke(); c.beginPath(); c.arc(ox+ex, ey, er*1.7, 0, 7); c.stroke(); dot(ox-ex, ey, er*.6); dot(ox+ex, ey, er*.6);
+      c.beginPath(); c.ellipse(ox, r*.45, r*.14, r*.2, 0, 0, 7); c.stroke(); break;
+    case 'talk': eyes(); c.beginPath(); c.ellipse(ox, r*.4, r*.26, r*.17, 0, 0, 7); c.fill(); break;
+    case 'laugh': arc(ox-ex, ey+r*.05, er*1.6, 1.1*Math.PI, 1.9*Math.PI); arc(ox+ex, ey+r*.05, er*1.6, 1.1*Math.PI, 1.9*Math.PI);
+      c.beginPath(); c.moveTo(ox-r*.4, r*.2); c.lineTo(ox+r*.4, r*.2); c.arc(ox, r*.2, r*.4, 0, Math.PI); c.fill(); break;
+    case 'scared': c.beginPath(); c.arc(ox-ex, ey, er*1.6, 0, 7); c.stroke(); c.beginPath(); c.arc(ox+ex, ey, er*1.6, 0, 7); c.stroke();
+      c.beginPath(); for (let i = 0; i <= 6; i++) c.lineTo(ox - r*.36 + i*r*.12, r*.45 + (i % 2 ? -1 : 1) * r*.07); c.stroke(); break;
+    case 'sleepy': line(ox-ex-r*.13, ey, ox-ex+r*.13, ey); line(ox+ex-r*.13, ey, ox+ex+r*.13, ey); c.beginPath(); c.arc(ox, r*.45, r*.09, 0, 7); c.stroke(); break;
+    case 'love': c.save(); c.fillStyle = '#ff3d6e'; for (const s of [-1, 1]) { const x = ox + s*ex, y = ey, k = r*.17; c.beginPath(); c.moveTo(x, y+k*1.1); c.bezierCurveTo(x-k*2, y-k*.2, x-k*.8, y-k*1.6, x, y-k*.5); c.bezierCurveTo(x+k*.8, y-k*1.6, x+k*2, y-k*.2, x, y+k*1.1); c.fill(); } c.restore();
+      arc(ox, r*.12, r*.38, .15*Math.PI, .85*Math.PI); break;
+    case 'smirk': eyes(); c.beginPath(); c.moveTo(ox-r*.3, r*.42); c.quadraticCurveTo(ox+r*.1, r*.5, ox+r*.38, r*.26); c.stroke(); break;
+    case 'meh': eyes(); line(ox-r*.28, r*.42, ox+r*.28, r*.42); break;
+  }
+}
+function drawHairBack(c, r, def, look) {
+  c.fillStyle = def.hairColor; const b = -(look || 0);
+  switch (def.hair) {
+    case 'long': c.beginPath(); c.moveTo(-r*1.12, r*1.6); c.lineTo(-r*1.12, 0); c.arc(0, 0, r*1.12, Math.PI, 0); c.lineTo(r*1.12, r*1.6); c.closePath(); c.fill(); break;
+    case 'ponytail': c.beginPath(); c.ellipse((b || -1)*r*1.15, r*.25, r*.32, r*.85, (b || -1)*-.4, 0, 7); c.fill(); break;
+    case 'pigtails': for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s*r*1.25, r*.35, r*.3, r*.6, s*.5, 0, 7); c.fill(); } break;
+  }
+}
+function drawHairFront(c, r, def, look) {
+  c.fillStyle = def.hairColor; c.strokeStyle = def.hairColor;
+  switch (def.hair) {
+    case 'spiky': c.beginPath(); for (let i = 0; i <= 6; i++) { const a = Math.PI*(1.05 + i*.15); const rr = i % 2 ? r*1.45 : r*.92; c.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); } c.closePath(); c.fill(); break;
+    case 'short': case 'long': case 'ponytail': case 'pigtails':
+      c.beginPath(); c.arc(0, 0, r*1.08, Math.PI*1.02, Math.PI*1.98); c.quadraticCurveTo(r*.3*(look||0), -r*.35, -r*1.06, -r*.1); c.fill(); break;
+    case 'bun': c.beginPath(); c.arc(0, 0, r*1.06, Math.PI*1.05, Math.PI*1.95); c.closePath(); c.fill(); c.beginPath(); c.arc(0, -r*1.2, r*.42, 0, 7); c.fill(); break;
+    case 'curly': for (let i = 0; i < 9; i++) { const a = Math.PI*(.95 + i*.1375); c.beginPath(); c.arc(Math.cos(a)*r, Math.sin(a)*r, r*.32, 0, 7); c.fill(); } break;
+  }
+}
+function drawHat(c, r, def, look) {
+  const col = def.hatColor; c.fillStyle = col; c.strokeStyle = '#222'; c.lineWidth = 1.5; const f = look || 1;
+  switch (def.hat) {
+    case 'cap': c.beginPath(); c.arc(0, -r*.15, r*1.02, Math.PI, 0); c.closePath(); c.fill(); c.beginPath(); c.ellipse(f*r*.9, -r*.18, r*.75, r*.16, 0, 0, 7); c.fill(); break;
+    case 'tophat': c.fillStyle = '#1a1a1a'; c.fillRect(-r*1.2, -r*1.05, r*2.4, r*.25); c.fillRect(-r*.75, -r*2.4, r*1.5, r*1.4); c.fillStyle = col; c.fillRect(-r*.75, -r*1.3, r*1.5, r*.22); break;
+    case 'crown': c.fillStyle = '#ffc62e'; c.beginPath(); c.moveTo(-r*.85, -r*.75); c.lineTo(-r*.95, -r*1.6); c.lineTo(-r*.45, -r*1.15); c.lineTo(0, -r*1.75); c.lineTo(r*.45, -r*1.15); c.lineTo(r*.95, -r*1.6); c.lineTo(r*.85, -r*.75); c.closePath(); c.fill(); c.stroke(); break;
+    case 'party': c.beginPath(); c.moveTo(-r*.6, -r*.8); c.lineTo(r*.15, -r*2.4); c.lineTo(r*.75, -r*.75); c.closePath(); c.fill(); c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(r*.15, -r*2.45, r*.22, 0, 7); c.fill(); break;
+    case 'bow': c.save(); c.translate(r*.65, -r*.85); c.beginPath(); c.moveTo(0, 0); c.lineTo(-r*.5, -r*.32); c.lineTo(-r*.5, r*.32); c.closePath(); c.moveTo(0, 0); c.lineTo(r*.5, -r*.32); c.lineTo(r*.5, r*.32); c.closePath(); c.fill(); c.beginPath(); c.arc(0, 0, r*.14, 0, 7); c.fill(); c.restore(); break;
+    case 'helmet': c.beginPath(); c.arc(0, 0, r*1.2, Math.PI*1.08, Math.PI*1.92); c.lineTo(r*1.2, r*.15); c.lineTo(r*.9, r*.15); c.arc(0, 0, r*.9, -.05, Math.PI+.05, true); c.lineTo(-r*1.2, r*.15); c.closePath(); c.fill(); break;
+    case 'beanie': c.beginPath(); c.arc(0, -r*.1, r*1.06, Math.PI, 0); c.closePath(); c.fill(); c.fillStyle = '#fff'; c.fillRect(-r*1.08, -r*.32, r*2.16, r*.3); c.beginPath(); c.arc(0, -r*1.25, r*.25, 0, 7); c.fill(); break;
+    case 'wizard': c.beginPath(); c.moveTo(-r*1.5, -r*.65); c.lineTo(r*1.5, -r*.65); c.lineTo(r*.7, -r*.95); c.lineTo(-r*.2*f, -r*2.9); c.lineTo(-r*.7, -r*.95); c.closePath(); c.fill(); c.fillStyle = '#ffd34d'; c.font = `${r*.7}px serif`; c.fillText('★', -r*.3, -r*1.3); break;
+  }
+}
+function drawFigure(c, pose, alpha = 1) {
+  const def = P.figs[pose.f]; if (!def) return; const T = TYPES[def.type], J = joints(pose), s = def.scale;
+  c.save(); c.globalAlpha = alpha; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (T.kind === 'prop') {
+    c.translate(J[0][0], J[0][1]); c.rotate((pose.a[0] + 90) * D); if (pose.look < 0) c.scale(-1, 1);
+    T.draw(c, T.segs[0].len * s, def); c.restore(); return;
+  }
+  const lw = def.thick * s, hd = headInfo(pose, J);
+  const local = (fn) => { c.save(); c.translate(hd.x, hd.y); c.rotate((hd.ang + T.faceOff) * D); fn(); c.restore(); };
+  if (def.hair !== 'none') local(() => drawHairBack(c, hd.r, def, pose.look));
+  if (def.outfit === 'cape' && T.segs === HUMAN_SEGS) {
+    const nk = J[1], hp = J[0], bk = -(pose.look || 1) * 30 * s;
+    c.fillStyle = def.outfitColor; c.beginPath(); c.moveTo(nk[0], nk[1]); c.quadraticCurveTo(nk[0] + bk, (nk[1] + hp[1]) / 2, hp[0] + bk * 1.4, hp[1] + 30 * s); c.lineTo(hp[0] + bk * .3, hp[1] + 26 * s); c.closePath(); c.fill();
+  }
+  c.strokeStyle = def.color; c.lineWidth = lw;
+  T.segs.forEach((g, i) => {
+    if (g.circle) return; const a = J[g.p], b = J[i + 1];
+    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+  });
+  if (T.segs === HUMAN_SEGS && def.outfit !== 'none' && def.outfit !== 'cape') {
+    const hp = J[0], nk = J[1], u = (t) => [lerp(hp[0], nk[0], t), lerp(hp[1], nk[1], t)];
+    const sp = pose.a[0] * D, nx = -Math.sin(sp), ny = Math.cos(sp); // spine-perpendicular
+    c.fillStyle = def.outfitColor; c.strokeStyle = def.outfitColor;
+    if (def.outfit === 'dress') { const top = u(.62), w0 = 9 * s, w1 = 30 * s, dx = Math.cos(sp), dy = Math.sin(sp);
+      const bot = [hp[0] - dx * 34 * s, hp[1] - dy * 34 * s];
+      c.beginPath(); c.moveTo(top[0] + nx * w0, top[1] + ny * w0); c.lineTo(bot[0] + nx * w1, bot[1] + ny * w1); c.lineTo(bot[0] - nx * w1, bot[1] - ny * w1); c.lineTo(top[0] - nx * w0, top[1] - ny * w0); c.closePath(); c.fill(); }
+    if (def.outfit === 'tie') { const a = u(.92), b = u(.45); c.lineWidth = lw * .9; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
+    if (def.outfit === 'scarf') { const a = u(.95); c.lineWidth = lw * 1.1; c.beginPath(); c.moveTo(a[0] + nx * 9 * s, a[1] + ny * 9 * s); c.lineTo(a[0] - nx * 9 * s, a[1] - ny * 9 * s); c.stroke();
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0] - (pose.look || 1) * 22 * s, a[1] + 14 * s); c.stroke(); }
+    if (def.outfit === 'belt') { const a = u(.12); c.lineWidth = lw * .9; c.beginPath(); c.moveTo(a[0] + nx * 8 * s, a[1] + ny * 8 * s); c.lineTo(a[0] - nx * 8 * s, a[1] - ny * 8 * s); c.stroke(); }
+  }
+  // head
+  c.fillStyle = def.color; c.beginPath(); c.arc(hd.x, hd.y, hd.r + lw * .15, 0, 7); c.fill();
+  local(() => {
+    if (def.hair !== 'none') drawHairFront(c, hd.r, def, pose.look);
+    drawFace(c, hd.r, pose.expr, pose.look || 0, faceColor(def.color), def);
+    if (def.hat !== 'none') drawHat(c, hd.r, def, pose.look);
+  });
+  c.restore();
+}
+
+// -------------------------------------------------------------- text layout & drawing
+function fontsFor(t) {
+  const s = t.size || 22;
+  switch (t.kind) {
+    case 'caption': return [`italic 600 ${s}px Georgia, serif`, s * 1.3];
+    case 'narration': return [`italic ${s}px Georgia, serif`, s * 1.3];
+    case 'title': return [`bold ${Math.round(s * 2.1)}px Georgia, serif`, s * 2.5, `italic ${Math.round(s)}px Georgia, serif`, s * 1.4];
+    case 'sfx': return [`900 ${Math.round(s * 2.2)}px Impact, "Arial Black", sans-serif`, s * 2.3];
+    case 'whisper': return [`italic ${s}px ${BUBBLE_FONT}`, s * 1.25];
+    case 'shout': return [`bold ${Math.round(s * 1.1)}px ${BUBBLE_FONT}`, s * 1.35];
+    default: return [`bold ${s}px ${BUBBLE_FONT}`, s * 1.25];
+  }
+}
+function wrapText(c, text, maxW) {
+  const out = [];
+  for (const para of String(text).split('\n')) {
+    const words = para.split(' '); let line = '';
+    for (const w of words) {
+      const test = line ? line + ' ' + w : w;
+      if (c.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function textAnchor(t, fr) {
+  if (t.att) { const p = findPose(fr, t.att); if (p) { const h = headInfo(p); return {x:h.x + t.x, y:h.y + t.y, head:h}; } }
+  return {x:t.x, y:t.y, head:null};
+}
+function layoutText(t, fr) {
+  const F = fontsFor(t), maxW = {narration:W - 140, title:W - 180, caption:340, sfx:2000}[t.kind] || 250;
+  const lines = [];
+  if (t.kind === 'title') {
+    const paras = String(t.text).split('\n');
+    ctx.font = F[0]; for (const l of wrapText(ctx, paras[0], maxW)) lines.push({s:l, font:F[0], lh:F[1]});
+    ctx.font = F[2]; for (const l of wrapText(ctx, paras.slice(1).join('\n'), maxW)) if (paras.length > 1) lines.push({s:l, font:F[2], lh:F[3]});
+  } else { ctx.font = F[0]; for (const l of wrapText(ctx, t.text, maxW)) lines.push({s:l, font:F[0], lh:F[1]}); }
+  let tw = 0, th = 0; for (const l of lines) { ctx.font = l.font; l.w = ctx.measureText(l.s).width; tw = Math.max(tw, l.w); th += l.lh; }
+  const pad = {speech:[18,12], thought:[26,20], shout:[34,26], whisper:[18,12], caption:[14,10], narration:[20,14], title:[0,0], sfx:[6,4]}[t.kind];
+  const w = Math.max(tw + pad[0] * 2, t.kind === 'speech' || t.kind === 'whisper' ? 60 : 0), h = th + pad[1] * 2;
+  const L = {t, lines, tw, th, w, h};
+  if (t.kind === 'narration') { L.cx = W / 2; L.cy = H - h / 2; L.x0 = 0; L.x1 = W; L.y0 = H - h; L.y1 = H; }
+  else if (t.kind === 'title') { L.cx = W / 2; L.cy = H / 2; L.x0 = W / 2 - tw / 2 - 20; L.x1 = W / 2 + tw / 2 + 20; L.y0 = H / 2 - th / 2 - 14; L.y1 = H / 2 + th / 2 + 14; }
+  else {
+    const an = textAnchor(t, fr); L.head = an.head;
+    L.cx = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, an.x)); L.cy = Math.min(H - h / 2 - 6, Math.max(h / 2 + 6, an.y));
+    L.x0 = L.cx - w / 2; L.x1 = L.cx + w / 2; L.y0 = L.cy - h / 2; L.y1 = L.cy + h / 2;
+  }
+  return L;
+}
+function ellipseHit(L) { return {rx:L.w / 2, ry:L.h / 2}; }
+function tailPts(L) {
+  const hd = L.head; if (!hd) return null;
+  let dx = hd.x - L.cx, dy = hd.y - L.cy, d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+  const tip = [hd.x - dx * (hd.r + 10), hd.y - dy * (hd.r + 10)];
+  const inner = Math.min(L.w, L.h) * .28, bx = L.cx + dx * inner, by = L.cy + dy * inner, k = Math.min(13, L.w * .12);
+  // check tip is outside bubble
+  const ex = (tip[0] - L.cx) / (L.w / 2), ey = (tip[1] - L.cy) / (L.h / 2);
+  if (ex * ex + ey * ey < 1.15) return null;
+  return [[bx - dy * k, by + dx * k], tip, [bx + dy * k, by - dx * k]];
+}
+function bubblePath(c, L) {
+  const t = L.t, x0 = L.x0, y0 = L.y0, w = L.w, h = L.h;
+  c.beginPath();
+  if (t.kind === 'speech' || t.kind === 'whisper') c.ellipse(L.cx, L.cy, w / 2 * 1.08, h / 2 * 1.12, 0, 0, 7);
+  else if (t.kind === 'shout') { const n = 22; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = i % 2 ? .78 : 1.04; c.lineTo(L.cx + Math.cos(a) * w / 2 * k, L.cy + Math.sin(a) * h / 2 * k); } c.closePath(); }
+  else if (t.kind === 'thought') { const n = Math.max(8, Math.round((w + h) / 34)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const px = L.cx + Math.cos(a) * w / 2 * .86, py = L.cy + Math.sin(a) * h / 2 * .82; c.moveTo(px + h * .22, py); c.arc(px, py, Math.min(w, h) * .22, 0, 7); } c.moveTo(L.cx + w * .42, L.cy); c.ellipse(L.cx, L.cy, w / 2 * .88, h / 2 * .84, 0, 0, 7); }
+  else c.rect(x0, y0, w, h);
+}
+function drawText(c, L, reveal, age) {
+  const t = L.t; let left = reveal == null ? 1e9 : reveal;
+  c.save(); c.lineJoin = 'round';
+  const fill = t.fill || ({caption:'#fff4c2', narration:'rgba(10,10,14,.78)', title:'#111'}[t.kind] || '#ffffff');
+  const ink = t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555'}[t.kind] || '#1b1b1b');
+  if (t.kind === 'title') { c.fillStyle = fill; c.fillRect(0, 0, W, H); }
+  else if (t.kind === 'narration') { c.fillStyle = fill; c.fillRect(L.x0, L.y0, W, L.h); }
+  else if (t.kind === 'caption') { c.fillStyle = fill; c.strokeStyle = '#3a2e1e'; c.lineWidth = 3; c.fillRect(L.x0, L.y0, L.w, L.h); c.strokeRect(L.x0, L.y0, L.w, L.h); }
+  else if (t.kind !== 'sfx') {
+    const tail = tailPts(L);
+    c.strokeStyle = '#1b1b1b'; c.lineWidth = 6; if (t.kind === 'whisper') c.setLineDash([7, 6]);
+    if (t.kind === 'thought' && L.head) {
+      const hd = L.head; const trail = [[.3, .11], [.55, .075], [.78, .05]];
+      for (const [k, rr] of trail) { const x = lerp(L.cx, hd.x, .45 + k * .45), y = lerp(L.cy + L.h * .3, hd.y - hd.r, .45 + k * .45); c.beginPath(); c.arc(x, y, Math.max(4, L.h * rr), 0, 7); c.fillStyle = fill; c.stroke(); c.fill(); }
+    } else if (tail) { c.beginPath(); c.moveTo(...tail[0]); c.lineTo(...tail[1]); c.lineTo(...tail[2]); c.stroke(); }
+    bubblePath(c, L); c.stroke(); c.setLineDash([]);
+    c.fillStyle = fill; if (tail && t.kind !== 'thought') { c.beginPath(); c.moveTo(...tail[0]); c.lineTo(...tail[1]); c.lineTo(...tail[2]); c.fill(); }
+    bubblePath(c, L); c.fill();
+  }
+  // text
+  c.textBaseline = 'middle'; c.textAlign = 'center';
+  let y = L.cy - L.th / 2;
+  if (t.kind === 'sfx') { c.translate(L.cx, L.cy); const pop = age != null && age < 180 ? 1 + (1 - age / 180) * .6 : 1; c.rotate(-.12); c.scale(pop, pop); c.translate(-L.cx, -L.cy); }
+  for (const l of L.lines) {
+    y += l.lh / 2; c.font = l.font;
+    let s = l.s; if (left < s.length) s = s.slice(0, Math.max(0, left)); left -= l.s.length + 1;
+    const x = t.kind === 'caption' ? L.x0 + 14 + (s ? c.measureText(s).width / 2 : 0) : (left < 0 && s !== l.s ? L.cx - l.w / 2 + c.measureText(s).width / 2 : L.cx);
+    if (t.kind === 'sfx') { c.lineWidth = Math.max(5, (t.size || 22) * .35); c.strokeStyle = '#1b1b1b'; c.strokeText(s, x, y); }
+    c.fillStyle = ink; if (s) c.fillText(s, x, y);
+    y += l.lh / 2; if (left <= 0) break;
+  }
+  c.restore();
+}
+
+// -------------------------------------------------------------- frame rendering
+let lastLayouts = [];
+function renderFrame(c, fr, o = {}) {
+  c.save(); if (o.scale) c.scale(o.scale, o.scale);
+  if (o.shake) c.translate(o.shake[0], o.shake[1]);
+  drawBg(c, fr);
+  if (o.onion) for (const p of o.onion.poses) if (P.figs[p.f]) drawFigure(c, p, .2);
+  for (const p of fr.poses) drawFigure(c, p);
+  const lays = fr.texts.map(t => layoutText(t, fr));
+  const order = lays.slice().sort((a, b) => (a.t.kind === 'title') - (b.t.kind === 'title'));
+  for (const L of order) drawText(c, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null);
+  if (o.layouts) lastLayouts = lays;
+  if (o.overlay) { c.fillStyle = o.overlay; c.fillRect(-20, -20, W + 40, H + 40); }
+  c.restore();
+}
+function drawHandles(c, fr) {
+  c.save();
+  for (const p of fr.poses) {
+    const def = P.figs[p.f]; if (!def) continue; const J = joints(p), isSel = sel && sel.kind === 'fig' && sel.id === p.f;
+    if (isSel) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const hd = headInfo(p, J);
+      for (const j of J) { x0 = Math.min(x0, j[0]); y0 = Math.min(y0, j[1]); x1 = Math.max(x1, j[0]); y1 = Math.max(y1, j[1]); }
+      x0 = Math.min(x0, hd.x - hd.r); y0 = Math.min(y0, hd.y - hd.r); x1 = Math.max(x1, hd.x + hd.r); y1 = Math.max(y1, hd.y + hd.r);
+      c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,122,26,.9)'; c.lineWidth = 1.5; c.strokeRect(x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20); c.setLineDash([]);
+      c.fillStyle = '#ff7a1a'; c.font = 'bold 12px Segoe UI'; c.textAlign = 'center'; c.fillText(def.name, (x0 + x1) / 2, y1 + 24);
+    }
+    const rr = isSel ? 6 : 4.5;
+    for (let i = J.length - 1; i >= 0; i--) {
+      c.beginPath(); c.arc(J[i][0], J[i][1], i ? rr : rr + 1.5, 0, 7);
+      c.fillStyle = i ? '#e3342f' : '#ff9a1a'; c.globalAlpha = isSel ? 1 : .75; c.fill();
+      c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  if (sel && sel.kind === 'text') { const L = lastLayouts.find(l => l.t.id === sel.id);
+    if (L) { c.setLineDash([6, 5]); c.strokeStyle = '#2f7df6'; c.lineWidth = 2; c.strokeRect(L.x0 - 8, L.y0 - 8, L.x1 - L.x0 + 16, L.y1 - L.y0 + 16); } }
+  c.restore();
+}
+let playing = null;
+function render() {
+  if (playing) return;
+  const fr = frame();
+  renderFrame(ctx, fr, {onion: opt.onion && cur > 0 ? P.frames[cur - 1] : null, layouts: true});
+  drawHandles(ctx, fr);
+}
+
+// -------------------------------------------------------------- thumbnails / timeline
+const thumbCache = new Map();
+function drawThumb(fi) {
+  const fr = P.frames[fi]; let cvs = thumbCache.get(fr.id);
+  if (!cvs) { cvs = document.createElement('canvas'); cvs.width = 240; cvs.height = 135; thumbCache.set(fr.id, cvs); }
+  renderFrame(cvs.getContext('2d'), fr, {scale: .25}); return cvs;
+}
+let thumbTimer = 0;
+function touchThumb() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => { if (P.frames[cur]) drawThumb(cur); }, 120); }
+function buildStrip() {
+  const st = $('strip'); st.innerHTML = '';
+  P.frames.forEach((fr, i) => {
+    const d = document.createElement('div'); d.className = 'thumb' + (i === cur ? ' cur' : ''); d.dataset.i = i;
+    d.appendChild(drawThumb(i));
+    d.insertAdjacentHTML('beforeend', `<span class="n">${i + 1}</span>` + (fr.hold > 1 || fr.fx !== 'none' ? `<span class="h">${fr.hold > 1 ? '×' + fr.hold : ''}${fr.fx !== 'none' ? ' ' + fr.fx : ''}</span>` : ''));
+    d.onclick = () => goto(i); st.appendChild(d);
+  });
+  const add = document.createElement('div'); add.className = 'thumb addnew'; add.textContent = '＋ frame'; add.onclick = addFrame; st.appendChild(add);
+  const c = st.children[cur]; if (c) { const l = c.offsetLeft - st.clientWidth / 2 + 60; st.scrollLeft = Math.max(0, l); }
+  for (const id of [...thumbCache.keys()]) if (!P.frames.some(f => f.id === id)) thumbCache.delete(id);
+}
+function refreshFrameUI() {
+  const fr = frame();
+  $('frameLbl').textContent = `${cur + 1} / ${P.frames.length}`;
+  $('nHold').value = fr.hold; $('sFx').value = fr.fx || 'none';
+  document.querySelectorAll('#bgBtns button').forEach(b => b.classList.toggle('on', b.dataset.bg === fr.bg));
+  $('bgColorRow').style.display = fr.bg === 'color' ? 'flex' : 'none'; if (fr.bgColor) $('bgColor').value = fr.bgColor;
+  document.querySelectorAll('#strip .thumb').forEach((t, i) => t.classList.toggle('cur', i === cur));
+}
+function goto(i) {
+  if (playing) stopPlay();
+  cur = Math.max(0, Math.min(P.frames.length - 1, i));
+  if (sel && !(sel.kind === 'fig' ? findPose(frame(), sel.id) : findText(frame(), sel.id))) sel = null;
+  refreshFrameUI(); buildPanel(); render();
+  const st = $('strip'), c = st.children[cur]; if (c) { const l = c.offsetLeft - st.clientWidth / 2 + 60; if (c.offsetLeft < st.scrollLeft || c.offsetLeft + 124 > st.scrollLeft + st.clientWidth) st.scrollLeft = Math.max(0, l); }
+}
+function changed(structural) {
+  if (structural) buildStrip(); else touchThumb();
+  refreshFrameUI(); render(); autosave();
+}
+
+// -------------------------------------------------------------- undo / autosave
+function snap() { undoStack.push(JSON.stringify({P, cur})); if (undoStack.length > 120) undoStack.shift(); redoStack = []; }
+function restore(s) { const o = JSON.parse(s); P = o.P; cur = Math.min(o.cur, P.frames.length - 1); thumbCache.clear(); syncHeader(); if (sel && !(P.figs[sel.id] || P.frames.some(f => findText(f, sel.id)))) sel = null; buildStrip(); goto(cur); autosave(); }
+function undo() { if (!undoStack.length) return toast('Nothing to undo'); redoStack.push(JSON.stringify({P, cur})); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length) return toast('Nothing to redo'); undoStack.push(JSON.stringify({P, cur})); restore(redoStack.pop()); }
+let saveTimer = 0;
+function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem('sticktales_v1', JSON.stringify(P)); } catch (e) {} }, 400); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity = 0, 1600); }
+
+// -------------------------------------------------------------- frame ops
+function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; if (!keepText) n.texts = []; return n; }
+function addFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), opt.keepText)); cur++; changed(true); goto(cur); }
+function dupFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), true)); cur++; changed(true); goto(cur); }
+function delFrame() { if (P.frames.length < 2) return toast('A story needs at least one frame'); snap(); P.frames.splice(cur, 1); cur = Math.min(cur, P.frames.length - 1); changed(true); goto(cur); }
+function moveFrame(d) { const j = cur + d; if (j < 0 || j >= P.frames.length) return; snap(); const [f] = P.frames.splice(cur, 1); P.frames.splice(j, 0, f); cur = j; changed(true); goto(cur); }
+function tweenFrames(A, B, n) {
+  const out = [];
+  for (let k = 1; k <= n; k++) {
+    const t = k / (n + 1), e = t * t * (3 - 2 * t) * .35 + t * .65; // gentle ease
+    const fr = cloneFrame(A, true); fr.hold = 1;
+    fr.poses = A.poses.map(pa => { const pb = findPose(B, pa.f); const p = clone(pa); if (!pb) return p;
+      p.x = lerp(pa.x, pb.x, e); p.y = lerp(pa.y, pb.y, e); p.a = pa.a.map((a, i) => a + angDiff(a, pb.a[i]) * e);
+      if (t >= .5) { p.expr = pb.expr; p.look = pb.look; } return p; });
+    fr.texts = A.texts.map(ta => { const tb = findText(B, ta.id); const n2 = clone(ta); if (tb && tb.att === ta.att) { n2.x = lerp(ta.x, tb.x, e); n2.y = lerp(ta.y, tb.y, e); } return n2; });
+    out.push(fr);
+  }
+  return out;
+}
+function tween() {
+  if (cur >= P.frames.length - 1) return toast('Make a next frame first, then Smooth fills in between');
+  const n = Math.max(1, Math.min(12, +$('nTween').value || 3)); snap();
+  P.frames.splice(cur + 1, 0, ...tweenFrames(frame(), P.frames[cur + 1], n));
+  toast(`Added ${n} in-between frame${n > 1 ? 's' : ''}`); changed(true); goto(cur + n + 1);
+}
+
+// -------------------------------------------------------------- adding things
+function addFigure(type, o = {}) {
+  snap(); const def = addFigDef(type, o), fr = frame();
+  const n = fr.poses.length, x = W / 2 + ((n % 5) - 2) * 90;
+  const p = makePose(def, x, 300, o.pose ? POSES[o.pose] : null); groundPose(p);
+  if (TYPES[type].kind === 'prop' && TYPES[type].center && type !== 'ball') p.y = 240;
+  fr.poses.push(p); sel = {kind:'fig', id:def.id}; buildPanel(); changed(false);
+}
+function addText(kind) {
+  snap(); const fr = frame();
+  const selT = sel && sel.kind === 'text' ? findText(fr, sel.id) : null;
+  const sp = sel && sel.kind === 'fig' ? findPose(fr, sel.id) : (selT && selT.att && findPose(fr, selT.att)) || fr.poses.find(p => TYPES[P.figs[p.f].type].kind === 'body');
+  const t = {id:uid('t'), kind, text:{speech:'Hello there!', thought:'Hmm...', shout:'WHAT?!', whisper:'psst... over here', caption:'Later that day...', narration:'Once upon a time...', title:'My Story\nA StickTales animation', sfx:'BOOM!'}[kind], size:kind === 'title' ? 30 : 22, att:null, x:W / 2, y:110};
+  if (TEXT_KINDS[kind].tail && sp) { const h = headInfo(sp), n = fr.texts.filter(q => q.att === sp.f).length; t.att = sp.f; t.x = (h.x < W / 2 ? 110 : -110) + n * 25; t.y = -95 - n * 75; }
+  if (kind === 'caption') { t.x = 200; t.y = 50; }
+  if (kind === 'sfx') { t.x = W / 2 + 120; t.y = 170; }
+  fr.texts.push(t); sel = {kind:'text', id:t.id}; buildPanel(); changed(false);
+  setTimeout(() => { const ta = $('pText'); if (ta) { ta.focus(); ta.select(); } }, 30);
+}
+
+// -------------------------------------------------------------- side panel
+function buildLeft() {
+  const chars = [
+    ['👨', 'Man', 'stick', {name:'Man'}], ['👩', 'Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14'}],
+    ['🧒', 'Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['👴', 'Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
+    ['🦸', 'Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['🧙', 'Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
+    ['🐶', 'Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['🐱', 'Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
+    ['🐦', 'Bird', 'bird', {name:'Bird', color:'#2f7df6', thick:5, scale:.8}], ['🕴', 'Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
+  ];
+  $('charBtns').innerHTML = chars.map((c, i) => `<button class="tile" data-i="${i}"><span>${c[0]}</span>${c[1]}</button>`).join('');
+  $('charBtns').querySelectorAll('button').forEach(b => b.onclick = () => { const c = chars[+b.dataset.i]; const o = clone(c[3]); if (c[2] === 'stick') o.pose = 'stand'; addFigure(c[2], o); });
+  $('propBtns').innerHTML = Object.keys(PROPS).map(k => `<button class="tile" data-k="${k}"><span>${PROPS[k].icon}</span>${PROPS[k].label}</button>`).join('');
+  $('propBtns').querySelectorAll('button').forEach(b => b.onclick = () => addFigure(b.dataset.k, {name:PROPS[b.dataset.k].label}));
+  $('textBtns').innerHTML = Object.keys(TEXT_KINDS).map(k => `<button class="tile" data-k="${k}"><span>${TEXT_KINDS[k].icon}</span>${TEXT_KINDS[k].label}</button>`).join('');
+  $('textBtns').querySelectorAll('button').forEach(b => b.onclick = () => addText(b.dataset.k));
+  $('bgBtns').innerHTML = Object.keys(BGS).map(k => `<button data-bg="${k}" title="${BGS[k].label}"><canvas width="96" height="54"></canvas>${BGS[k].label}</button>`).join('');
+  $('bgBtns').querySelectorAll('button').forEach(b => {
+    const c = b.querySelector('canvas').getContext('2d'); c.scale(.1, .1); drawBg(c, {bg:b.dataset.bg, bgColor:'#ffe1c2'});
+    b.onclick = () => { snap(); frame().bg = b.dataset.bg; changed(false); };
+  });
+}
+function selRow(label, id, opts, val, fmt = x => x) { return `<div class="row"><span class="lbl">${label}</span><select id="${id}">${opts.map(o => `<option value="${o}"${o === val ? ' selected' : ''}>${fmt(o)}</option>`).join('')}</select></div>`; }
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function buildPanel() {
+  const el = $('panel'), fr = frame();
+  if (sel && sel.kind === 'fig' && findPose(fr, sel.id)) {
+    const def = P.figs[sel.id], pose = findPose(fr, sel.id), T = TYPES[def.type], body = T.kind === 'body', human = T.segs === HUMAN_SEGS;
+    let h = `<h3>${body ? 'Character' : 'Prop'}</h3>
+      <div class="row"><span class="lbl">Name</span><input type="text" id="pName" value="${esc(def.name)}" style="flex:1"></div>
+      <div class="row"><span class="lbl">Color</span><input type="color" id="pColor" value="${def.color}">${body ? `<span class="lbl" style="width:auto;margin-left:8px">Line</span><input type="range" id="pThick" min="2" max="18" value="${def.thick}" style="width:80px">` : ''}</div>
+      <div class="row"><span class="lbl">Size</span><input type="range" id="pScale" min="0.25" max="3" step="0.05" value="${def.scale}"></div>`;
+    if (body) {
+      h += `<h3>Face (this frame)</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e}">${EXPR_ICON[e]} ${e === 'none' ? '' : ''}</button>`).join('')}</div>
+        <h3>Looking</h3><div class="grid3"><button data-look="-1" class="${pose.look < 0 ? 'on' : ''}">◀ Left</button><button data-look="0" class="${!pose.look ? 'on' : ''}">● Front</button><button data-look="1" class="${pose.look > 0 ? 'on' : ''}">Right ▶</button></div>`;
+      if (human) {
+        h += `<h3>Quick poses</h3><div class="poses">${Object.keys(POSES).map(k => `<button data-pose="${k}">${POSE_LABELS[k]}</button>`).join('')}</div>`;
+        h += `<h3>Look</h3>${selRow('Hair', 'pHair', HAIRS, def.hair, cap)}<div class="row"><span class="lbl">Hair color</span><input type="color" id="pHairC" value="${def.hairColor}"></div>
+          ${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>
+          ${selRow('Outfit', 'pOutfit', OUTFITS, def.outfit, cap)}<div class="row"><span class="lbl">Outfit color</span><input type="color" id="pOutfitC" value="${def.outfitColor}"></div>`;
+      } else h += `<h3>Look</h3>${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>`;
+    }
+    h += `<h3>Actions</h3><div class="grid2">
+      <button id="aFlip" title="F">⇋ Flip</button><button id="aGround">⤓ Stand on ground</button>
+      <button id="aFwd">⬆ Bring front</button><button id="aBack">⬇ Send back</button>
+      <button id="aDup" title="Ctrl+D">⧉ Duplicate</button>${body ? '<button id="aSay">💬 Make it talk</button>' : '<span></span>'}
+      <button id="aDel" class="danger" title="Delete">✕ This frame</button><button id="aDelAll" class="danger">✕ All frames</button></div>
+      <p class="hint">Drag <b style="color:#e3342f">red</b> dots to bend joints (hold <kbd>Shift</kbd> to move only that one piece). Drag the <b style="color:#ff9a1a">orange</b> dot or the body to move it.</p>`;
+    el.innerHTML = h;
+    const bindInput = (id, fn) => { const e = $(id); if (!e) return; e.addEventListener('focus', snap); e.addEventListener('pointerdown', snap, {once:false}); e.addEventListener('input', () => { fn(e.value); changed(false); }); };
+    // pointerdown + focus both snapshot; drop duplicate
+    const bindOnce = (id, fn, evt = 'input') => { const e = $(id); if (!e) return; let snapped = false; e.addEventListener(evt, () => { if (!snapped) { snap(); snapped = true; } fn(e.value); thumbsAll(); render(); autosave(); }); e.addEventListener('change', () => snapped = false); e.addEventListener('blur', () => snapped = false); };
+    bindOnce('pName', v => def.name = v);
+    bindOnce('pColor', v => def.color = v); bindOnce('pThick', v => def.thick = +v); bindOnce('pScale', v => def.scale = +v);
+    bindOnce('pHair', v => def.hair = v, 'change'); bindOnce('pHat', v => def.hat = v, 'change'); bindOnce('pOutfit', v => def.outfit = v, 'change');
+    bindOnce('pHairC', v => def.hairColor = v); bindOnce('pHatC', v => def.hatColor = v); bindOnce('pOutfitC', v => def.outfitColor = v);
+    el.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { snap(); pose.expr = b.dataset.e; buildPanel(); changed(false); });
+    el.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { snap(); pose.look = +b.dataset.look; buildPanel(); changed(false); });
+    el.querySelectorAll('[data-pose]').forEach(b => b.onclick = () => { snap(); applyPose(pose, b.dataset.pose); changed(false); });
+    const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    on('aFlip', () => { snap(); flipPose(pose); buildPanel(); changed(false); });
+    on('aGround', () => { snap(); groundPose(pose); changed(false); });
+    on('aFwd', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.push(pose); changed(false); });
+    on('aBack', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.unshift(pose); changed(false); });
+    on('aDup', duplicateSel);
+    on('aSay', () => addText('speech'));
+    on('aDel', deleteSel);
+    on('aDelAll', () => { snap(); for (const f of P.frames) { f.poses = f.poses.filter(p => p.f !== def.id); f.texts.forEach(t => { if (t.att === def.id) t.att = null; }); } delete P.figs[def.id]; sel = null; buildPanel(); changed(true); });
+    return;
+  }
+  if (sel && sel.kind === 'text' && findText(fr, sel.id)) {
+    const t = findText(fr, sel.id), K = TEXT_KINDS[t.kind];
+    const speakers = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
+    let h = `<h3>${K.icon} ${K.label}</h3><textarea id="pText" placeholder="Type what happens or what they say...">${esc(t.text)}</textarea>
+      ${selRow('Style', 'pKind', Object.keys(TEXT_KINDS), t.kind, k => TEXT_KINDS[k].icon + ' ' + TEXT_KINDS[k].label)}`;
+    if (K.tail || t.kind === 'sfx' || t.kind === 'caption') h += `<div class="row"><span class="lbl">${K.tail ? 'Speaker' : 'Follows'}</span><select id="pAtt"><option value="">— nobody —</option>${speakers.map(d => `<option value="${d.id}"${t.att === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
+    h += `<div class="row"><span class="lbl">Size</span><input type="range" id="pSize" min="12" max="48" value="${t.size || 22}"></div>
+      <div class="row"><span class="lbl">Text color</span><input type="color" id="pTColor" value="${t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555555'}[t.kind] || '#1b1b1b')}">
+      ${t.kind !== 'sfx' ? `<span class="lbl" style="width:auto;margin-left:8px">Fill</span><input type="color" id="pFill" value="${(t.fill && t.fill[0] === '#') ? t.fill : ({caption:'#fff4c2', narration:'#0a0a0e', title:'#111111'}[t.kind] || '#ffffff')}">` : ''}</div>
+      <h3>Actions</h3><div class="grid2"><button id="aTDup">⧉ Duplicate</button><button id="aTNext">⇥ Remove after this</button>
+      <button id="aTDel" class="danger">✕ This frame</button><button id="aTDelAll" class="danger">✕ All frames</button></div>
+      <p class="hint">Drag the bubble on the stage to move it. Bubbles with a speaker follow that character around. Press <kbd>＋ Next frame</kbd> to keep talking — the text stays until you remove it.</p>`;
+    el.innerHTML = h;
+    const ta = $('pText'); let s1 = false;
+    ta.addEventListener('input', () => { if (!s1) { snap(); s1 = true; } t.text = ta.value; render(); touchThumb(); autosave(); }); ta.addEventListener('blur', () => s1 = false);
+    $('pKind').onchange = e => { snap(); const old = t.kind; t.kind = e.target.value; if (t.kind === 'title' && old !== 'title') t.size = Math.max(t.size, 26); if (!TEXT_KINDS[t.kind].tail && !['sfx','caption'].includes(t.kind) && t.att) { const a = textAnchor(t, fr); t.att = null; t.x = a.x; t.y = a.y; } delete t.color; delete t.fill; buildPanel(); changed(false); };
+    if ($('pAtt')) $('pAtt').onchange = e => { snap(); const a = textAnchor(t, fr); const id = e.target.value || null; if (id) { const h2 = headInfo(findPose(fr, id)); t.att = id; t.x = a.x - h2.x; t.y = a.y - h2.y; if (Math.hypot(t.x, t.y) > 400) { t.x = h2.x < W / 2 ? 110 : -110; t.y = -95; } } else { t.att = null; t.x = a.x; t.y = a.y; } changed(false); };
+    let s2 = false; $('pSize').addEventListener('input', e => { if (!s2) { snap(); s2 = true; } t.size = +e.target.value; render(); touchThumb(); autosave(); }); $('pSize').addEventListener('change', () => s2 = false);
+    let s3 = false; $('pTColor').addEventListener('input', e => { if (!s3) { snap(); s3 = true; } t.color = e.target.value; render(); touchThumb(); autosave(); }); $('pTColor').addEventListener('change', () => s3 = false);
+    if ($('pFill')) { let s4 = false; $('pFill').addEventListener('input', e => { if (!s4) { snap(); s4 = true; } t.fill = e.target.value; render(); touchThumb(); autosave(); }); $('pFill').addEventListener('change', () => s4 = false); }
+    $('aTDup').onclick = duplicateSel;
+    $('aTNext').onclick = () => { snap(); let n = 0; for (let i = cur + 1; i < P.frames.length; i++) { const f = P.frames[i], k = f.texts.length; f.texts = f.texts.filter(x => x.id !== t.id); n += k - f.texts.length; } toast(n ? `Removed from ${n} later frame${n > 1 ? 's' : ''}` : 'Not in later frames'); changed(true); };
+    $('aTDel').onclick = deleteSel;
+    $('aTDelAll').onclick = () => { snap(); for (const f of P.frames) f.texts = f.texts.filter(x => x.id !== t.id); sel = null; buildPanel(); changed(true); };
+    return;
+  }
+  // nothing selected: frame overview
+  const cast = fr.poses.map(p => P.figs[p.f]).filter(Boolean);
+  el.innerHTML = `<h3>In this frame</h3><div class="cast">${cast.map(d => `<button data-fig="${d.id}">${TYPES[d.type].kind === 'body' ? '🕺' : (PROPS[d.type] || {}).icon || '•'} ${esc(d.name)}</button>`).join('') || '<p class="hint">No characters yet. Add some from the left.</p>'}
+    ${fr.texts.map(t => `<button data-txt="${t.id}">${TEXT_KINDS[t.kind].icon} ${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
+    <h3>How to make a story</h3>
+    <ol class="hint" style="padding-left:18px;margin:4px 0">
+      <li>Add characters & props from the left, pick a scene.</li>
+      <li>Drag the <b style="color:#e3342f">red</b> dots to pose them. Pick a face and a quick pose on the right.</li>
+      <li>Click <b>💬 Speech</b>, <b>🎙 Narration</b> or <b>🎬 Title card</b> to tell the story.</li>
+      <li>Press <b>＋ Next frame</b> — it copies this frame. Move things a little. Repeat!</li>
+      <li>Use <b>✨ Smooth</b> to fill in-between frames automatically.</li>
+      <li>Press <b>▶ Play</b>. Text types itself out and the story waits so people can read it.</li>
+    </ol>
+    <h3>Shortcuts</h3>
+    <p class="hint"><kbd>Space</kbd> play · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+D</kbd> duplicate · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+  el.querySelectorAll('[data-fig]').forEach(b => b.onclick = () => { sel = {kind:'fig', id:b.dataset.fig}; buildPanel(); render(); });
+  el.querySelectorAll('[data-txt]').forEach(b => b.onclick = () => { sel = {kind:'text', id:b.dataset.txt}; buildPanel(); render(); });
+}
+function thumbsAll() { clearTimeout(thumbsAll._t); thumbsAll._t = setTimeout(() => { P.frames.forEach((f, i) => drawThumb(i)); }, 250); }
+function applyPose(pose, name) {
+  const def = P.figs[pose.f], A = POSES[name]; const flip = pose.look < 0;
+  const J = joints(pose); let oldMax = -1e9; for (const j of J) oldMax = Math.max(oldMax, j[1]);
+  pose.a = A.map(a => flip ? 180 - a : a);
+  if (['talk', 'none'].indexOf(pose.expr) < 0) { const m = {cheer:'happy', scared:'scared', sad:'sad', punch:'angry', kick:'angry', think:'meh', shrug:'meh', wave:'happy'}; if (m[name]) pose.expr = m[name]; }
+  const J2 = joints(pose); let newMax = -1e9; for (const j of J2) newMax = Math.max(newMax, j[1]);
+  pose.y += oldMax - newMax; // keep feet where they were
+  if (name === 'lie') pose.y = GROUND - def.thick * def.scale / 2 - 2;
+}
+function flipPose(pose) {
+  pose.a = pose.a.map(a => 180 - a);
+  const T = TYPES[P.figs[pose.f].type];
+  pose.look = T.kind === 'prop' ? ((pose.look || 1) > 0 ? -1 : 1) : -(pose.look || 0);
+}
+function duplicateSel() {
+  if (!sel) return; const fr = frame(); snap();
+  if (sel.kind === 'fig') { const p = findPose(fr, sel.id), d = P.figs[sel.id]; const nd = clone(d); nd.id = uid('g'); nd.name = d.name + ' 2'; P.figs[nd.id] = nd; const np = clone(p); np.f = nd.id; np.x += 50; fr.poses.push(np); sel = {kind:'fig', id:nd.id}; }
+  else { const t = findText(fr, sel.id); const nt = clone(t); nt.id = uid('t'); nt.x += 30; nt.y += 30; fr.texts.push(nt); sel = {kind:'text', id:nt.id}; }
+  buildPanel(); changed(false);
+}
+function deleteSel() {
+  if (!sel) return; const fr = frame(); snap();
+  if (sel.kind === 'fig') { fr.poses = fr.poses.filter(p => p.f !== sel.id); fr.texts.forEach(t => { if (t.att === sel.id) { const a = textAnchor(t, fr); t.att = null; t.x = a.x; t.y = a.y; } }); }
+  else fr.texts = fr.texts.filter(t => t.id !== sel.id);
+  sel = null; buildPanel(); changed(false);
+}
+
+// -------------------------------------------------------------- canvas interaction
+let drag = null;
+function canvasPt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+function distSeg(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); }
+function hitTest(m) {
+  const fr = frame(), r = cv.getBoundingClientRect(), tol = Math.max(8, 9 * W / r.width);
+  const order = fr.poses.slice();
+  if (sel && sel.kind === 'fig') { const i = order.findIndex(p => p.f === sel.id); if (i >= 0) order.push(order.splice(i, 1)[0]); }
+  for (let k = order.length - 1; k >= 0; k--) { const p = order[k], J = joints(p);
+    for (let i = J.length - 1; i >= 0; i--) if (Math.hypot(m[0] - J[i][0], m[1] - J[i][1]) < tol) return {type:i ? 'joint' : 'root', pose:p, seg:i - 1}; }
+  for (let k = lastLayouts.length - 1; k >= 0; k--) { const L = lastLayouts[k]; if (L.t.kind === 'title') continue;
+    if (m[0] >= L.x0 - 4 && m[0] <= L.x1 + 4 && m[1] >= L.y0 - 4 && m[1] <= L.y1 + 4) return {type:'text', t:L.t, L}; }
+  for (let k = fr.poses.length - 1; k >= 0; k--) { const p = fr.poses[k], def = P.figs[p.f], T = TYPES[def.type], J = joints(p);
+    if (T.kind === 'prop') { const hd = headInfo(p, J); const len = T.segs[0].len * def.scale; const c = T.center ? J[0] : [(J[0][0] + J[1][0]) / 2, (J[0][1] + J[1][1]) / 2];
+      if (Math.hypot(m[0] - c[0], m[1] - c[1]) < Math.max(len * (T.center ? 1.1 : .6), 20) * (def.type === 'car' ? 2.6 : 1)) return {type:'move', pose:p}; continue; }
+    const hd = headInfo(p, J); if (Math.hypot(m[0] - hd.x, m[1] - hd.y) < hd.r + 4) return {type:'move', pose:p};
+    for (let i = 0; i < T.segs.length; i++) if (!T.segs[i].circle && distSeg(m, J[T.segs[i].p], J[i + 1]) < def.thick * def.scale / 2 + 5) return {type:'move', pose:p}; }
+  const tl = lastLayouts.find(L => L.t.kind === 'title'); if (tl) return {type:'text', t:tl.t, L:tl, fixed:true};
+  return null;
+}
+cv.addEventListener('pointerdown', e => {
+  if (playing) { stopPlay(); return; }
+  const m = canvasPt(e), h = hitTest(m); cv.setPointerCapture(e.pointerId);
+  if (!h) { if (sel) { sel = null; buildPanel(); render(); } return; }
+  const newSel = h.type === 'text' ? {kind:'text', id:h.t.id} : {kind:'fig', id:h.pose.f};
+  if (!sel || sel.kind !== newSel.kind || sel.id !== newSel.id) { sel = newSel; buildPanel(); }
+  drag = {h, start:m, last:m, snapped:false, shift:e.shiftKey};
+  if (h.type === 'text') { const t = h.t, an = textAnchor(t, frame()); drag.off = [an.x - m[0], an.y - m[1]]; if (t.kind === 'narration' || h.fixed) drag = null; }
+  render();
+});
+cv.addEventListener('pointermove', e => {
+  const m = canvasPt(e);
+  if (!drag) { const h = playing ? null : hitTest(m); cv.style.cursor = !h ? 'default' : h.type === 'joint' ? 'crosshair' : h.type === 'text' ? (h.fixed ? 'pointer' : 'grab') : 'move'; return; }
+  if (!drag.snapped) { if (Math.hypot(m[0] - drag.start[0], m[1] - drag.start[1]) < 2) return; snap(); drag.snapped = true; }
+  const h = drag.h, fr = frame();
+  if (h.type === 'root' || h.type === 'move') { h.pose.x += m[0] - drag.last[0]; h.pose.y += m[1] - drag.last[1]; }
+  else if (h.type === 'joint') {
+    const p = h.pose, T = TYPES[P.figs[p.f].type], g = T.segs[h.seg], J = joints(p), pj = J[g.p];
+    const na = Math.atan2(m[1] - pj[1], m[0] - pj[0]) / D, delta = angDiff(p.a[h.seg], na);
+    p.a[h.seg] += delta; if (!(e.shiftKey || drag.shift)) for (const d of T.desc[h.seg]) p.a[d] += delta;
+  } else if (h.type === 'text') {
+    const t = h.t, nx = m[0] + drag.off[0], ny = m[1] + drag.off[1];
+    if (t.att && findPose(fr, t.att)) { const hd = headInfo(findPose(fr, t.att)); t.x = nx - hd.x; t.y = ny - hd.y; } else { t.x = nx; t.y = ny; }
+  }
+  drag.last = m; render(); touchThumb();
+});
+const endDrag = () => { if (drag && drag.snapped) autosave(); drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('dblclick', e => { const h = hitTest(canvasPt(e)); if (h && h.type === 'text') { sel = {kind:'text', id:h.t.id}; buildPanel(); const ta = $('pText'); if (ta) { ta.focus(); ta.select(); } } });
+
+// -------------------------------------------------------------- playback
+function frameTiming(fi) {
+  const fr = P.frames[fi], prev = fi > 0 ? P.frames[fi - 1] : null, base = fr.hold * 1000 / P.fps;
+  const isNew = t => !prev || !prev.texts.some(q => q.id === t.id && q.text === t.text && q.kind === t.kind);
+  const fresh = fr.texts.filter(isNew); let chars = 0; for (const t of fresh) chars += t.text.length;
+  const typeMs = opt.type ? 32 : 0;
+  let dur = base; if (opt.read && fresh.length) dur = Math.max(base, chars * typeMs + 900 + chars * 45);
+  if (fr.fx === 'fadein' || fr.fx === 'fadeout') dur = Math.max(dur, 700);
+  return {dur, fresh:new Set(fresh.map(t => t.id)), typeMs};
+}
+function startPlay(fromStart) {
+  if (playing) return stopPlay();
+  sel = null; buildPanel();
+  const start = fromStart || cur >= P.frames.length - 1 ? 0 : cur;
+  playing = {fi:start, t0:performance.now(), home:cur, tim:frameTiming(start)};
+  $('bPlay').textContent = '■ Stop'; $('playOverlay').style.display = 'block';
+  requestAnimationFrame(playTick);
+}
+function stopPlay(keep) {
+  if (!playing) return; const p = playing; playing = null;
+  $('bPlay').textContent = '▶ Play'; $('playOverlay').style.display = 'none';
+  document.querySelectorAll('#strip .thumb').forEach(t => t.classList.remove('playing'));
+  if (p.onEnd) p.onEnd();
+  goto(keep ? p.fi : p.home);
+}
+function playTick(now) {
+  if (!playing) return; const pl = playing;
+  let el = now - pl.t0;
+  while (el >= pl.tim.dur) {
+    pl.t0 += pl.tim.dur; el -= pl.tim.dur; pl.fi++;
+    if (pl.fi >= P.frames.length) { if (opt.loop && !pl.rec) { pl.fi = 0; } else { stopPlay(); return; } }
+    pl.tim = frameTiming(pl.fi);
+  }
+  const st = playState(pl.fi, el, pl.tim, Math.random); renderFrame(ctx, st.fr, st.o);
+  $('playOverlay').textContent = pl.rec ? `● Recording… frame ${pl.fi + 1} / ${P.frames.length}  (click to cancel)` : `▶ Frame ${pl.fi + 1} / ${P.frames.length} — click or Space to stop`;
+  document.querySelectorAll('#strip .thumb').forEach((t, i) => t.classList.toggle('playing', i === pl.fi));
+  requestAnimationFrame(playTick);
+}
+// what the story looks like at time `el` ms into frame `fi` (shared by Play, video and GIF export)
+function playState(fi, el, tim, rand) {
+  const fr = P.frames[fi], reveal = {}, age = {}, key = [fi];
+  for (const t of fr.texts) if (tim.fresh.has(t.id)) {
+    age[t.id] = el; if (t.kind === 'sfx' && el < 180) key.push('p' + Math.floor(el / 30));
+    if (tim.typeMs && !['title', 'sfx'].includes(t.kind)) { reveal[t.id] = Math.floor(el / tim.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
+  }
+  let shake = null, overlay = null;
+  if (fr.fx === 'shake') { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
+  if (fr.fx === 'flash' && el < 260) overlay = `rgba(255,255,255,${(1 - el / 260).toFixed(2)})`;
+  if (fr.fx === 'fadein' && el < 650) overlay = `rgba(0,0,0,${(1 - el / 650).toFixed(2)})`;
+  if (fr.fx === 'fadeout') overlay = `rgba(0,0,0,${Math.min(1, el / tim.dur).toFixed(2)})`;
+  key.push(overlay || '', shake ? shake.map(v => v.toFixed(1)).join(',') : '');
+  return {fr, o:{reveal, age, shake, overlay}, key:key.join('|')};
+}
+
+// -------------------------------------------------------------- animated GIF export (built-in encoder)
+function gifLZW(pix, minCode) {
+  const out = [], dict = new Int32Array(1 << 20).fill(-1), clear = 1 << minCode, eoi = clear + 1;
+  let codeSize = minCode + 1, next = eoi + 1, cur = 0, bits = 0;
+  const emit = c => { cur |= c << bits; bits += codeSize; while (bits >= 8) { out.push(cur & 255); cur >>>= 8; bits -= 8; } };
+  emit(clear); let prefix = pix[0];
+  for (let i = 1; i < pix.length; i++) {
+    const k = pix[i], key = (prefix << 8) | k, code = dict[key];
+    if (code >= 0) { prefix = code; continue; }
+    emit(prefix);
+    if (next === 4096) { emit(clear); dict.fill(-1); codeSize = minCode + 1; next = eoi + 1; }
+    else { if (next >= (1 << codeSize)) codeSize++; dict[key] = next++; }
+    prefix = k;
+  }
+  emit(prefix); emit(eoi); if (bits > 0) out.push(cur & 255);
+  const blocks = new Uint8Array(out.length + Math.ceil(out.length / 255) + 2); let o = 0; blocks[o++] = minCode;
+  for (let i = 0; i < out.length; i += 255) { const n = Math.min(255, out.length - i); blocks[o++] = n; for (let j = 0; j < n; j++) blocks[o++] = out[i + j]; }
+  blocks[o++] = 0; return blocks.subarray(0, o);
+}
+let gifCancel = false;
+async function buildGif(scale, onProg) {
+  const w = Math.round(W * scale), h = Math.round(H * scale), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', {willReadFrequently:true});
+  let seed = 99; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // sample the story over time, merging moments that look identical into one longer GIF frame
+  const step = 1000 / Math.max(10, Math.min(25, P.fps)), shots = [];
+  for (let fi = 0; fi < P.frames.length; fi++) {
+    const tim = frameTiming(fi);
+    for (let t = 0; t < tim.dur; t += step) {
+      const st = playState(fi, t, tim, rand), ms = Math.min(step, tim.dur - t), last = shots[shots.length - 1];
+      if (last && last.key === st.key) last.ms += ms; else shots.push({key:st.key, fr:st.fr, o:st.o, ms});
+    }
+  }
+  const draw = s => { g.setTransform(1, 0, 0, 1, 0, 0); renderFrame(g, s.fr, Object.assign({}, s.o, {scale})); return g.getImageData(0, 0, w, h).data; };
+  // palette: most common colours across a spread of frames
+  const cnt = new Uint32Array(32768), sum = new Float64Array(32768 * 3), picks = Math.min(shots.length, 16);
+  for (let i = 0; i < picks; i++) { const d = draw(shots[Math.floor(i * shots.length / picks)]);
+    for (let p = 0; p < d.length; p += 4) { const k = (d[p] >> 3) << 10 | (d[p + 1] >> 3) << 5 | d[p + 2] >> 3; cnt[k]++; sum[k * 3] += d[p]; sum[k * 3 + 1] += d[p + 1]; sum[k * 3 + 2] += d[p + 2]; }
+    onProg(i / picks * .1, 'Picking colours…'); await new Promise(r => setTimeout(r)); if (gifCancel) return null; }
+  const keys = []; for (let k = 0; k < 32768; k++) if (cnt[k]) keys.push(k);
+  keys.sort((a, b) => cnt[b] - cnt[a]); const pal = keys.slice(0, 256).map(k => [sum[k * 3] / cnt[k], sum[k * 3 + 1] / cnt[k], sum[k * 3 + 2] / cnt[k]].map(Math.round));
+  while (pal.length < 256) pal.push([0, 0, 0]);
+  const lut = new Int16Array(32768).fill(-1);
+  const nearest = k => { const r = (k >> 10 & 31) << 3 | 4, gg = (k >> 5 & 31) << 3 | 4, b = (k & 31) << 3 | 4; let best = 0, bd = 1e9;
+    for (let i = 0; i < 256; i++) { const q = pal[i], dr = q[0] - r, dg = q[1] - gg, db = q[2] - b, dd = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (dd < bd) { bd = dd; best = i; } } return lut[k] = best; };
+  const parts = [], le = n => [n & 255, n >> 8 & 255];
+  parts.push(new Uint8Array([71, 73, 70, 56, 57, 97, ...le(w), ...le(h), 0xF7, 0, 0]));
+  parts.push(new Uint8Array(pal.flat()));
+  parts.push(new Uint8Array([0x21, 0xFF, 11, ...[...'NETSCAPE2.0'].map(ch => ch.charCodeAt(0)), 3, 1, 0, 0, 0]));
+  const idx = new Uint8Array(w * h); let carry = 0;
+  for (let i = 0; i < shots.length; i++) {
+    const d = draw(shots[i]);
+    for (let p = 0, j = 0; j < idx.length; p += 4, j++) { const k = (d[p] >> 3) << 10 | (d[p + 1] >> 3) << 5 | d[p + 2] >> 3; const v = lut[k]; idx[j] = v >= 0 ? v : nearest(k); }
+    const exact = shots[i].ms / 10 + carry; let cs = Math.max(2, Math.round(exact)); carry = exact - cs;
+    parts.push(new Uint8Array([0x21, 0xF9, 4, 0x04, ...le(cs), 0, 0, 0x2C, 0, 0, 0, 0, ...le(w), ...le(h), 0]));
+    parts.push(gifLZW(idx, 8));
+    onProg(.1 + .9 * (i + 1) / shots.length, `Drawing frame ${i + 1} of ${shots.length}…`);
+    if (i % 2 === 1) { await new Promise(r => setTimeout(r)); if (gifCancel) return null; }
+  }
+  parts.push(new Uint8Array([0x3B]));
+  return new Blob(parts, {type:'image/gif'});
+}
+const fileBase = () => (P.name || 'story').replace(/[^\w\- ]+/g, '').trim() || 'story';
+function openSaveDialog() {
+  if (playing) stopPlay();
+  let secs = 0; for (let i = 0; i < P.frames.length; i++) secs += frameTiming(i).dur / 1000;
+  $('modalBox').innerHTML = `<h2>💾 Save your animation</h2>
+    <p class="hint" style="margin:0 0 6px">“${esc(P.name || 'My Story')}” · ${P.frames.length} frames · about ${Math.max(1, Math.round(secs))} seconds long</p>
+    <div class="exOpt"><span class="ic">🎞</span><b>Animated GIF</b><span class="d">Plays anywhere: chats, slides, websites. Text, timing and effects are all included.</span>
+      <span class="act"><select id="gifSize"><option value=".5">Small 480×270</option><option value=".75">Medium 720×405</option><option value="1">Large 960×540</option></select><button class="primary" id="xGif">Make GIF</button></span></div>
+    <div class="exOpt"><span class="ic">🎬</span><b>Video</b><span class="d">Full-quality movie (${['video/mp4;codecs=avc1', 'video/mp4'].some(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) ? 'MP4' : 'WebM'}). It records while the story plays, so it takes about ${Math.max(1, Math.round(secs))} s.</span>
+      <span class="act"><button id="xVid">Record video</button></span></div>
+    <div class="exOpt"><span class="ic">📁</span><b>Story file</b><span class="d">Keeps everything editable. Open it again later with 📂 Open.</span>
+      <span class="act"><button id="xJson">Save story file</button></span></div>
+    <div class="exOpt"><span class="ic">🖼</span><b>Picture of this frame</b><span class="d">Frame ${cur + 1} as a PNG image.</span>
+      <span class="act"><button id="xPng">Save PNG</button></span></div>
+    <div id="exProg"><div class="row" style="justify-content:space-between"><span id="exMsg">Working…</span><button id="exCancel">Cancel</button></div><div class="bar"><i id="exBar"></i></div></div>
+    <p style="text-align:right;margin:10px 0 0"><button id="xClose">Close</button></p>`;
+  $('modal').style.display = 'flex';
+  const close = () => { $('modal').style.display = 'none'; };
+  $('xClose').onclick = close;
+  $('xJson').onclick = () => { download(new Blob([JSON.stringify(P)], {type:'application/json'}), fileBase() + '.sticktale.json'); toast('Story file saved'); close(); };
+  $('xPng').onclick = () => { const o = document.createElement('canvas'); o.width = W; o.height = H; renderFrame(o.getContext('2d'), frame(), {}); o.toBlob(b => download(b, `${fileBase()}-frame${cur + 1}.png`)); toast('Picture saved'); close(); };
+  $('xVid').onclick = () => { close(); exportVideo(); };
+  $('xGif').onclick = async () => {
+    const btns = $('modalBox').querySelectorAll('.exOpt button, .exOpt select'); btns.forEach(b => b.disabled = true);
+    $('exProg').style.display = 'block'; gifCancel = false; $('exCancel').onclick = () => gifCancel = true;
+    const t0 = performance.now();
+    const blob = await buildGif(+$('gifSize').value, (p, m) => { $('exBar').style.width = (p * 100).toFixed(1) + '%'; $('exMsg').textContent = m; });
+    btns.forEach(b => b.disabled = false); $('exProg').style.display = 'none';
+    if (!blob) return toast('GIF cancelled');
+    download(blob, fileBase() + '.gif'); toast(`GIF saved (${(blob.size / 1048576).toFixed(1)} MB)`); close();
+    console.log('gif', blob.size, Math.round(performance.now() - t0) + 'ms');
+  };
+}
+window.__buildGif = buildGif;
+
+function exportVideo() {
+  if (playing) stopPlay();
+  if (!cv.captureStream || !window.MediaRecorder) return toast('Video export is not supported in this browser');
+  const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const mime = types.find(t => MediaRecorder.isTypeSupported(t)); if (!mime) return toast('No video format available');
+  const stream = cv.captureStream(30), rec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:5e6}), chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  let cancelled = false;
+  rec.onstop = () => { if (cancelled) return toast('Recording cancelled'); const blob = new Blob(chunks, {type:mime}); download(blob, fileBase() + (mime.includes('mp4') ? '.mp4' : '.webm')); toast('Video saved!'); };
+  rec.start(); startPlay(true); playing.rec = true; const loop = opt.loop; opt.loop = false;
+  playing.onEnd = () => { opt.loop = loop; const done = playing === null; setTimeout(() => rec.state !== 'inactive' && rec.stop(), 250); };
+  const pl = playing; cv.addEventListener('pointerdown', function c() { if (pl.fi < P.frames.length - 1) cancelled = true; cv.removeEventListener('pointerdown', c); }, {once:true});
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+// -------------------------------------------------------------- sample story
+function buildSample() {
+  P = newProject('The Big Kick');
+  const max = addFigDef('stick', {name:'Max', hat:'cap', hatColor:'#2f7df6'});
+  const lily = addFigDef('stick', {name:'Lily', hair:'ponytail', hairColor:'#7a3e12', outfit:'dress', outfitColor:'#ff5c8a', hat:'bow', hatColor:'#ff5c8a'});
+  const ball = addFigDef('ball', {name:'Ball', color:'#e8452e'});
+  const dog = addFigDef('dog', {name:'Biscuit', color:'#8a5a2b', thick:8});
+  const F = []; let fr;
+  const mk = (src, edit, keepText = true) => { const f = cloneFrame(src, keepText); f.hold = 1; edit && edit(f); F.push(f); return f; };
+  const P_ = (f, id) => findPose(f, id);
+  const setPose = (p, name, look) => { p.a = POSES[name].map(a => look < 0 ? 180 - a : a); p.look = look; };
+  // 1: title
+  fr = {id:uid('f'), hold:1, bg:'park', fx:'fadein', poses:[], texts:[{id:uid('t'), kind:'title', text:'The Big Kick\na StickTales story', size:30, att:null, x:W/2, y:H/2}]}; F.push(fr);
+  // 2: park, Max + ball, narration
+  const pm = makePose(max, 230, 0, POSES.stand); pm.look = 1; pm.expr = 'happy'; groundPose(pm);
+  const pb = makePose(ball, 330, 0); groundPose(pb);
+  const pd = makePose(dog, 110, 0); pd.look = 1; groundPose(pd);
+  const pl = makePose(lily, 1040, 0, POSES.walk1.map(a => 180 - a)); pl.look = -1; groundPose(pl);
+  fr = {id:uid('f'), hold:6, bg:'park', fx:'fadein', poses:[pd, pm, pb, pl], texts:[{id:uid('t'), kind:'narration', text:'One sunny day, Max took his favourite ball to the park...', size:22, att:null, x:0, y:0}]}; F.push(fr);
+  // Lily walks in (keyframes + tweens)
+  let key = fr; const walk = [];
+  for (let i = 1; i <= 6; i++) {
+    const k = cloneFrame(key, true); const p = P_(k, lily.id); p.x = 1040 - i * 70; setPose(p, i % 2 ? 'walk2' : 'walk1', -1); p.y = pl.y;
+    walk.push(...tweenFrames(key, k, 1)); walk.push(k); key = k;
+  }
+  F.push(...walk);
+  const stopL = mk(key, f => { const p = P_(f, lily.id); setPose(p, 'wave', -1); p.expr = 'happy'; groundPose(p);
+    f.texts = [{id:uid('t'), kind:'speech', text:'Hi Max! Wanna play?', size:22, att:lily.id, x:-70, y:-100}]; });
+  const t2 = mk(stopL, f => { P_(f, max.id).expr = 'laugh'; setPose(P_(f, max.id), 'cheer', 1); groundPose(P_(f, max.id)); setPose(P_(f, lily.id), 'stand', -1);
+    f.texts = [{id:uid('t'), kind:'speech', text:'Yes! Watch my SUPER kick!', size:22, att:max.id, x:90, y:-95}]; });
+  const t2b = mk(t2, f => { const d = P_(f, dog.id); d.expr = 'happy'; f.texts.push({id:uid('t'), kind:'sfx', text:'WOOF!', size:16, att:dog.id, x:-20, y:-95, color:'#ffffff'}); });
+  // Max runs up to the ball
+  const r1 = mk(t2b, f => { f.texts = []; const p = P_(f, max.id); setPose(p, 'run', 1); p.x = 270; p.expr = 'angry'; groundPose(p); }, false);
+  const r2 = mk(r1, f => { const p = P_(f, max.id); setPose(p, 'kick', 1); p.x = 290; groundPose(p); });
+  F.splice(F.length - 1, 0, ...tweenFrames(r1, r2, 2));
+  // ball flies
+  const kick = mk(r2, f => { f.fx = 'shake'; const b = P_(f, ball.id); b.x = 400; b.y = 330; f.texts = [{id:uid('t'), kind:'sfx', text:'BOINK!', size:26, att:null, x:420, y:250}]; P_(f, lily.id).expr = 'surprised'; P_(f, dog.id).expr = 'surprised'; });
+  kick.hold = 4;
+  let k2 = kick; const arc = [[500, 220], [600, 140], [700, 80], [800, 40], [900, 10], [990, -60]];
+  for (const [x, y] of arc) k2 = mk(k2, f => { f.fx = 'none'; f.texts = []; const b = P_(f, ball.id); b.x = x; b.y = y; b.a[0] += 60; const pm2 = P_(f, max.id); setPose(pm2, 'stand', 1); pm2.expr = 'happy'; groundPose(pm2); }, false);
+  const look = mk(k2, f => { f.hold = 3; for (const id of [max.id, lily.id]) { const p = P_(f, id); p.expr = 'surprised'; p.a[1] = p.look > 0 ? -60 : -120; }
+    f.texts = [{id:uid('t'), kind:'thought', text:'Uh oh... where did it go?', size:22, att:max.id, x:110, y:-110}]; });
+  const wait = mk(look, f => { f.texts = [{id:uid('t'), kind:'caption', text:'Three seconds later...', size:20, att:null, x:190, y:44}]; f.hold = 2; P_(f, max.id).expr = 'meh'; P_(f, lily.id).expr = 'meh'; });
+  // ball falls on Max
+  let k3 = wait; const fall = [[420, -40], [330, 120], [290, 300]];
+  for (const [x, y] of fall) k3 = mk(k3, f => { f.texts = []; f.hold = 1; const b = P_(f, ball.id); b.x = x; b.y = y; b.a[0] -= 40; }, false);
+  const bonk = mk(k3, f => { f.fx = 'flash'; f.hold = 3; const pm2 = P_(f, max.id); setPose(pm2, 'lie', 1); pm2.x = 360; pm2.expr = 'sleepy'; groundPose(pm2);
+    const b = P_(f, ball.id); b.x = 440; groundPose(b); f.texts = [{id:uid('t'), kind:'sfx', text:'BONK!', size:28, att:null, x:300, y:300}]; });
+  const laugh = mk(bonk, f => { f.fx = 'none'; const pl2 = P_(f, lily.id); setPose(pl2, 'hands', -1); pl2.expr = 'laugh'; groundPose(pl2);
+    f.texts = [{id:uid('t'), kind:'speech', text:'Ha ha! The SUPER kick came back!', size:22, att:lily.id, x:-60, y:-110}]; });
+  const dogrun = mk(laugh, f => { f.texts = [{id:uid('t'), kind:'speech', text:'...ow.', size:22, att:max.id, x:60, y:-70}]; const d = P_(f, dog.id); d.x = 200; d.expr = 'love'; });
+  mk(dogrun, f => { f.hold = 2; f.fx = 'fadeout'; f.texts = [{id:uid('t'), kind:'narration', text:'And that is why Max now plays catch instead.', size:22, att:null, x:0, y:0}]; });
+  F.push({id:uid('f'), hold:12, bg:'park', fx:'fadein', poses:[], texts:[{id:uid('t'), kind:'title', text:'THE END\nNow make your own story!', size:30, att:null, x:W/2, y:H/2}]});
+  P.frames = F; cur = 1;
+}
+
+// -------------------------------------------------------------- file ops, wiring
+function syncHeader() { $('projName').value = P.name || ''; $('nFps').value = P.fps || 12; }
+function loadProject(obj) {
+  if (!obj || !Array.isArray(obj.frames) || !obj.figs) throw new Error('Not a StickTales file');
+  P = obj; cur = 0; sel = null; undoStack = []; redoStack = []; thumbCache.clear(); syncHeader(); buildStrip(); goto(0); autosave();
+}
+$('bNew').onclick = () => { if (!confirm('Start a new empty story? (Your current story will be replaced — save it first if you want to keep it.)')) return; snap(); P = newProject('My Story'); const d = addFigDef('stick', {name:'Stickman'}); const p = makePose(d, W / 2, 0, POSES.stand); groundPose(p); P.frames[0].poses.push(p); cur = 0; sel = null; thumbCache.clear(); syncHeader(); buildStrip(); goto(0); autosave(); };
+$('bSample').onclick = () => { if (!confirm('Load the example story? (Your current story will be replaced — you can Undo.)')) return; snap(); buildSample(); sel = null; thumbCache.clear(); syncHeader(); buildStrip(); goto(cur); autosave(); };
+$('bSave').onclick = openSaveDialog;
+$('bOpen').onclick = () => $('fileIn').click();
+$('fileIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(s => { try { snap(); loadProject(JSON.parse(s)); toast('Story opened'); } catch (err) { alert('Could not open that file: ' + err.message); } }); e.target.value = ''; };
+$('bUndo').onclick = undo; $('bRedo').onclick = redo;
+$('projName').oninput = e => { P.name = e.target.value; autosave(); };
+$('nFps').onchange = e => { snap(); P.fps = Math.max(1, Math.min(60, +e.target.value || 12)); autosave(); };
+$('cOnion').onchange = e => { opt.onion = e.target.checked; render(); };
+$('cType').onchange = e => opt.type = e.target.checked;
+$('cRead').onchange = e => opt.read = e.target.checked;
+$('cLoop').onchange = e => opt.loop = e.target.checked;
+$('cKeepText').onchange = e => opt.keepText = e.target.checked;
+$('bPlay').onclick = () => playing ? stopPlay() : startPlay();
+$('bPrev').onclick = () => goto(cur - 1); $('bNext').onclick = () => goto(cur + 1); $('bFirst').onclick = () => goto(0);
+$('bAddFrame').onclick = addFrame; $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
+$('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
+$('nHold').onchange = e => { snap(); frame().hold = Math.max(1, Math.min(240, +e.target.value || 1)); changed(true); };
+$('sFx').onchange = e => { snap(); frame().fx = e.target.value; changed(true); };
+$('bBgAll').onclick = () => { snap(); const fr = frame(); P.frames.forEach(f => { f.bg = fr.bg; f.bgColor = fr.bgColor; }); thumbCache.clear(); changed(true); toast('Scene used on every frame'); };
+let bgSnap = false; $('bgColor').addEventListener('input', e => { if (!bgSnap) { snap(); bgSnap = true; } frame().bgColor = e.target.value; render(); touchThumb(); autosave(); }); $('bgColor').addEventListener('change', () => bgSnap = false);
+$('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>🎬 How StickTales works</h2>
+  <p>StickTales is a stick-figure animator made for <b>telling stories</b>. Every frame is a picture; play them in a row and your characters move and talk.</p>
+  <ul>
+  <li><b>Pose</b>: drag the <b style="color:#e3342f">red dots</b> to bend arms, legs, heads. Moving an arm moves the hand too — hold <kbd>Shift</kbd> to move just one piece. The <b style="color:#ff9a1a">orange dot</b> moves the whole character.</li>
+  <li><b>Faces & looks</b>: select a character to change its face, hair, hat, outfit, colour and size. Try the quick poses.</li>
+  <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
+  <li><b>Frames</b>: <b>＋ Next frame</b> copies the current frame so you only change what moves. <b>✨ Smooth</b> fills in-between frames for you.</li>
+  <li><b>Timing</b>: <b>Hold</b> keeps a frame on screen longer. With <b>Reading time</b> on, frames with new words wait until there's been time to read them. Effects add a shake, flash or fade.</li>
+  <li><b>Saving</b>: <b>💾 Save</b> lets you save your animation as an <b>animated GIF</b>, a <b>video</b>, a picture, or a <b>story file</b> you can open again with <b>📂 Open</b> to keep editing. Your work also auto-saves in this browser.</li>
+  </ul><p style="text-align:right"><button class="primary" onclick="$('modal').style.display='none'">Let's go!</button></p>`; $('modal').style.display = 'flex'; };
+$('modal').onclick = e => { if (e.target.id === 'modal') $('modal').style.display = 'none'; };
+
+window.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase(); if (tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color'].includes(e.target.type))) return;
+  const k = e.key.toLowerCase(), ctl = e.ctrlKey || e.metaKey;
+  if (ctl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (ctl && k === 'y') { e.preventDefault(); redo(); return; }
+  if (ctl && k === 'd') { e.preventDefault(); duplicateSel(); return; }
+  if (ctl && k === 's') { e.preventDefault(); $('bSave').click(); return; }
+  if (ctl) return;
+  if (k === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+  else if (playing) return;
+  else if (k === 'arrowright') goto(cur + 1); else if (k === 'arrowleft') goto(cur - 1); else if (k === 'home') goto(0); else if (k === 'end') goto(P.frames.length - 1);
+  else if (k === 'n' || k === 'enter') addFrame(); else if (k === 't') tween(); else if (k === 'o') { $('cOnion').click(); }
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
+  else if (k === 'f' && sel && sel.kind === 'fig') { snap(); flipPose(findPose(frame(), sel.id)); buildPanel(); changed(false); }
+  else if (k === 'escape') { sel = null; buildPanel(); render(); }
+});
+
+function fit() {
+  const st = $('stage'), aw = st.clientWidth - 24, ah = st.clientHeight - 24, s = Math.min(aw / W, ah / H);
+  cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
+}
+window.addEventListener('resize', fit);
+
+// -------------------------------------------------------------- boot
+(function boot() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('sticktales_v1') || 'null'); } catch (e) {}
+  if (saved && saved.frames && saved.frames.length) { P = saved; cur = 0; } else buildSample();
+  buildLeft(); syncHeader(); fit(); buildStrip(); goto(cur);
+  if (document.fonts) document.fonts.ready.then(() => render());
+  window.__st = {get P() { return P; }, get cur() { return cur; }, goto, render, buildSample, startPlay, stopPlay, addFigure, addText, addFrame, tween, frameTiming, layoutText, hitTest, get sel() { return sel; }, set sel(v) { sel = v; buildPanel(); render(); }};
+})();
+</script>
+</body>
+</html>
