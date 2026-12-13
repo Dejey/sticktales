@@ -210,6 +210,7 @@ b .ic,kbd .ic{width:14px;height:14px}
       <option value="15">15</option><option value="18">18</option><option value="20">20</option><option value="24">24 (film)</option><option value="30">30</option><option value="60">60 (fast)</option></select></label>
     <div class="sep"></div>
     <button id="bAddFrame" class="primary" title="Copy this frame to a new frame after it (N)"><i data-ic="plus"></i> Next frame</button>
+    <button id="bEmptyFrame" title="Add a blank frame after this one: same scene, no characters or text (E)"><i data-ic="file"></i> Empty frame</button>
     <label class="chk" title="New frames keep this frame's text"><input type="checkbox" id="cKeepText" checked> keep text</label>
     <button id="bPick" title="Tap frames to pick many (same as Shift/Ctrl-click)"><i data-ic="check"></i> Pick many</button>
     <button id="bTween" title="Add smooth in-between frames from this frame to the next (T)"><i data-ic="sparkle"></i> Smooth</button>
@@ -999,6 +1000,8 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity
 
 // -------------------------------------------------------------- frame ops
 function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; if (!keepText) n.texts = []; return n; }
+// a blank frame: keeps the scene (background), nothing else
+function addEmptyFrame() { snap(); const fr = frame(); P.frames.splice(cur + 1, 0, {id:uid('f'), hold:1, bg:fr.bg, bgColor:fr.bgColor, fx:'none', poses:[], texts:[]}); cur++; sel = null; buildPanel(); changed(true); goto(cur); toast('Empty frame added'); }
 function addFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), opt.keepText)); cur++; changed(true); goto(cur); }
 function dupFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), true)); cur++; changed(true); goto(cur); }
 function delFrame() {
@@ -1272,10 +1275,10 @@ function buildPanel() {
       <li>Click <b>Speech</b>, <b>Narration</b> or <b>Title card</b> to tell the story.</li>
       <li>Press <b><i data-ic="plus"></i> Next frame</b> — it copies this frame. Move things a little. Repeat!</li>
       <li>Use <b><i data-ic="sparkle"></i> Smooth</b> to fill in-between frames automatically.</li>
-      <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out and the story waits so people can read it.</li>
+      <li>Press <b><i data-ic="play"></i> Play</b>. Text types itself out as the story plays.</li>
     </ol>
     <h3>Shortcuts</h3>
-    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Alt</kbd>+drag resize · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
+    <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>E</kbd> empty frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Alt</kbd>+drag resize · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
   $('ovPaste').onclick = pasteButton;
   if ($('ovTtsOn')) { $('ovTtsOn').onclick = () => ttsAll(true); $('ovTtsOff').onclick = () => ttsAll(false); }
@@ -1736,7 +1739,7 @@ $('bLoop').onclick = () => { setLoop(!opt.loop); toast(opt.loop ? (isMulti() ? `
 $('cKeepText').onchange = e => opt.keepText = e.target.checked;
 $('bPlay').onclick = () => playing ? stopPlay() : startPlay();
 $('bPrev').onclick = () => goto(cur - 1); $('bNext').onclick = () => goto(cur + 1); $('bFirst').onclick = () => goto(0);
-$('bAddFrame').onclick = addFrame;
+$('bAddFrame').onclick = addFrame; $('bEmptyFrame').onclick = addEmptyFrame;
 $('bPick').onclick = () => { opt.pick = !opt.pick; $('bPick').classList.toggle('on', opt.pick); if (!opt.pick && isMulti()) { multi = null; refreshFrameUI(); buildPanel(); } toast(opt.pick ? 'Tap frames to pick them' : 'Picking off'); };
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'edit') buildPanel(); }); $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
 $('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
@@ -1822,7 +1825,7 @@ window.addEventListener('keydown', e => {
   else if (k === 'arrowright') goto(cur + 1); else if (k === 'arrowleft') goto(cur - 1); else if (k === 'home') goto(0); else if (k === 'end') goto(P.frames.length - 1);
   else if (k === 'l') $('bLoop').click();
   else if (k === 'r') openRender(); else if (k === 'h') $('bDots').click();
-  else if (k === 'n' || k === 'enter') addFrame(); else if (k === 't') tween(); else if (k === 'o') { $('cOnion').click(); }
+  else if (k === 'n' || k === 'enter') addFrame(); else if (k === 'e') addEmptyFrame(); else if (k === 't') tween(); else if (k === 'o') { $('cOnion').click(); }
   else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
   else if (k === 'f' && sel && sel.kind === 'fig') { snap(); flipPose(findPose(frame(), sel.id)); buildPanel(); changed(false); }
   else if (k === 'escape') { if (isMulti()) { multi = null; refreshFrameUI(); } sel = null; buildPanel(); render(); }
