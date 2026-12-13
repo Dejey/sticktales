@@ -215,7 +215,9 @@ b .ic,kbd .ic{width:14px;height:14px}
     <button id="bPick" title="Tap frames to pick many (same as Shift/Ctrl-click)"><i data-ic="check"></i> Pick many</button>
     <button id="bTween" title="Add smooth in-between frames from this frame to the next (T)"><i data-ic="sparkle"></i> Smooth</button>
     <input type="number" id="nTween" min="1" max="12" value="3" title="How many in-between frames">
-    <button id="bDupFrame" title="Duplicate frame"><i data-ic="copy"></i></button>
+    <button id="bDupFrame" title="Duplicate this frame right after it"><i data-ic="copy"></i></button>
+    <button id="bCopyFrames" title="Copy this frame, or all picked frames (Ctrl+C when nothing is selected)"><i data-ic="clip"></i> Copy</button>
+    <button id="bPasteFrames" title="Paste copied frames after this one (Ctrl+V)"><i data-ic="paste"></i> Paste</button>
     <button id="bMoveL" title="Move frame left"><i data-ic="left"></i></button>
     <button id="bMoveR" title="Move frame right"><i data-ic="right"></i></button>
     <button id="bDelFrame" class="danger" title="Delete this frame"><i data-ic="trash"></i> Frame</button>
@@ -1305,10 +1307,31 @@ function flipPose(pose) {
 }
 // -------------------------------------------------------------- copy / cut / paste text bubbles
 let clipText = null; // the last bubble copied inside StickTales (keeps its style)
+let lastCopy = null;  // 'text' or 'frames': what Ctrl+V should paste
+// copied frames, kept in the browser so they can be pasted into another story too (characters travel with them)
+let clipFrames = null; try { clipFrames = JSON.parse(localStorage.getItem('sticktales_clipframes') || 'null'); } catch (e) {}
+function copyFrames() {
+  const list = selFrames(), n = list.length, ids = new Set();
+  for (const f of list) for (const p of f.poses) ids.add(p.f);
+  const figs = {}; for (const id of ids) if (P.figs[id]) figs[id] = clone(P.figs[id]);
+  clipFrames = {marker:`[StickTales: ${n} frame${n === 1 ? '' : 's'}]`, frames:clone(list), figs};
+  try { localStorage.setItem('sticktales_clipframes', JSON.stringify(clipFrames)); } catch (e) {}
+  lastCopy = 'frames'; toast(`Copied ${n} frame${n === 1 ? '' : 's'}. Pick a spot and press Ctrl+V (or Paste)`);
+  return clipFrames.marker;
+}
+function pasteFrames() {
+  if (!clipFrames || !clipFrames.frames.length) return toast('Nothing to paste: copy some frames first');
+  snap();
+  for (const id in clipFrames.figs) if (!P.figs[id]) P.figs[id] = clone(clipFrames.figs[id]); // bring characters from another story
+  const tmap = {}; // pasted bubbles get new ids, kept consistent across the pasted frames
+  const nf = clipFrames.frames.map(f => { const c = clone(f); c.id = uid('f'); for (const t of c.texts) t.id = tmap[t.id] || (tmap[t.id] = uid('t')); return c; });
+  P.frames.splice(cur + 1, 0, ...nf); multi = null; sel = null; buildPanel(); changed(true); goto(cur + 1);
+  toast(`Pasted ${nf.length} frame${nf.length === 1 ? '' : 's'}`);
+}
 function copySelText(cut) {
   const fr = frame(), t = sel && sel.kind === 'text' ? findText(fr, sel.id) : null; if (!t) return null;
   const a = textAnchor(t, fr); clipText = Object.assign(clone(t), {absX:a.x, absY:a.y});
-  if (cut) { deleteSel(); toast('Text cut'); } else toast('Text copied');
+  lastCopy = 'text'; if (cut) { deleteSel(); toast('Text cut'); } else toast('Text copied');
   return t.text;
 }
 function pasteText(plain) {
@@ -1329,9 +1352,14 @@ function pasteText(plain) {
   toast(isMulti() ? `Text pasted into ${multi.size} frames` : 'Text pasted');
 }
 const typingIn = el => { const tag = (el && el.tagName || '').toLowerCase(); return tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color', 'button'].includes(el.type)); };
-document.addEventListener('copy', e => { if (typingIn(e.target) || rv || !(sel && sel.kind === 'text')) return; const s2 = copySelText(false); if (s2 != null) { e.clipboardData.setData('text/plain', s2); e.preventDefault(); } });
+document.addEventListener('copy', e => { if (typingIn(e.target) || rv || playing) return;
+  if (!(sel && sel.kind === 'text')) { e.clipboardData.setData('text/plain', copyFrames()); e.preventDefault(); return; }
+  const s2 = copySelText(false); if (s2 != null) { e.clipboardData.setData('text/plain', s2); e.preventDefault(); } });
 document.addEventListener('cut', e => { if (typingIn(e.target) || rv || !(sel && sel.kind === 'text')) return; const t = findText(frame(), sel.id); if (t) { e.clipboardData.setData('text/plain', t.text); e.preventDefault(); copySelText(true); } });
-document.addEventListener('paste', e => { if (typingIn(e.target) || rv || playing) return; e.preventDefault(); pasteText((e.clipboardData && e.clipboardData.getData('text/plain')) || ''); });
+document.addEventListener('paste', e => { if (typingIn(e.target) || rv || playing) return; e.preventDefault();
+  const plain = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+  if (clipFrames && (plain === clipFrames.marker || (!plain && lastCopy === 'frames'))) pasteFrames(); else pasteText(plain);
+});
 async function pasteButton() { // buttons can't see the system clipboard without asking, so try, then fall back to the last copied bubble
   let plain = ''; if (!clipText && navigator.clipboard && navigator.clipboard.readText) { try { plain = await navigator.clipboard.readText(); } catch (e) {} }
   pasteText(plain);
@@ -1739,7 +1767,9 @@ $('bLoop').onclick = () => { setLoop(!opt.loop); toast(opt.loop ? (isMulti() ? `
 $('cKeepText').onchange = e => opt.keepText = e.target.checked;
 $('bPlay').onclick = () => playing ? stopPlay() : startPlay();
 $('bPrev').onclick = () => goto(cur - 1); $('bNext').onclick = () => goto(cur + 1); $('bFirst').onclick = () => goto(0);
-$('bAddFrame').onclick = addFrame; $('bEmptyFrame').onclick = addEmptyFrame;
+$('bAddFrame').onclick = addFrame;
+$('bCopyFrames').onclick = () => { const m = copyFrames(); if (navigator.clipboard) navigator.clipboard.writeText(m).catch(() => {}); };
+$('bPasteFrames').onclick = pasteFrames; $('bEmptyFrame').onclick = addEmptyFrame;
 $('bPick').onclick = () => { opt.pick = !opt.pick; $('bPick').classList.toggle('on', opt.pick); if (!opt.pick && isMulti()) { multi = null; refreshFrameUI(); buildPanel(); } toast(opt.pick ? 'Tap frames to pick them' : 'Picking off'); };
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'edit') buildPanel(); }); $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
 $('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
@@ -1756,6 +1786,7 @@ $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works
   <li><b>Story text</b>: speech, thought, shout and whisper bubbles point at whoever is talking and follow them around. Captions, narration bars, title cards and big sound effects are there too.</li>
   <li><b>Frames</b>: <b>Next frame</b> copies the current frame so you only change what moves. <b>Smooth</b> fills in-between frames for you.</li>
   <li><b>Text to speech</b>: select a text and tick <b>Read this text aloud</b>. Pick a voice, pitch and speed, and press <b>Hear it</b>. <b>This voice for ALL texts</b> gives every text the same voice, and <b>For all of …'s lines</b> gives one character their own voice. With nothing selected, <b>Voice for every text</b> changes them all at once. <b>Read ALL aloud</b> turns it on for every text in the story. Lines are spoken when they first appear in Play and Render. The <b>Voices</b> box at the top mutes them. Lines are always spoken in full. With <b>Wait for voices</b> on, the animation keeps moving while someone talks and only holds if the bubble would disappear or the next voiced line would start before the line is finished.</li>
+  <li><b>Copy &amp; paste frames</b>: with nothing selected, press <kbd>Ctrl+C</kbd> (or <b>Copy</b> in the bottom bar) to copy the frame you're on, or every picked frame. Go to another spot, even in another story, and press <kbd>Ctrl+V</kbd> (or <b>Paste</b>). They're pasted right after the current frame, characters and all.</li>
   <li><b>Copy &amp; paste text</b>: select a bubble and press <kbd>Ctrl+C</kbd> (or <kbd>Ctrl+X</kbd> to cut), go to another frame and press <kbd>Ctrl+V</kbd>. It keeps its style and speaker. Text copied from anywhere else pastes in as a new speech bubble. Pick several frames first to paste into all of them.</li>
   <li><b>Render</b>: shows your finished animation big, with no dots or buttons in the way. Click it to pause; Full screen fills the whole screen. <b>Dots</b> hides the joint dots while you edit.</li>
   <li><b>Looping</b>: turn on <b>Loop</b> next to Play to repeat the story. Pick several frames first (Shift-click or Pick many) to loop just those. When saving a GIF, choose <b>Loop forever</b> or <b>Play once</b>.</li>
