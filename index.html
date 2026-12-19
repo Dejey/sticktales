@@ -551,7 +551,7 @@ function newProject(name) {
 function addFigDef(type, o = {}) {
   const T = TYPES[type], id = uid('g');
   const def = {id, type, name: o.name || T.label, color: o.color || (T.kind === 'prop' ? T.color : '#1b1b1b'), thick: o.thick || 7,
-    scale: o.scale || 1, hair: o.hair || 'none', hairColor: o.hairColor || '#5b3416', hat: o.hat || 'none', hatColor: o.hatColor || '#d33a2c', outfit: o.outfit || 'none', outfitColor: o.outfitColor || '#e65b9a'};
+    scale: o.scale || 1, hair: o.hair || 'none', hairColor: o.hairColor || '#5b3416', hat: o.hat || 'none', hatColor: o.hatColor || '#d33a2c', outfit: o.outfit || 'none', outfitColor: o.outfitColor || '#e65b9a', lashes: !!o.lashes};
   P.figs[id] = def; return def;
 }
 function addFigDefPreview(type, o) { const keep = P.figs, tmp = {}; P.figs = tmp; const d = addFigDef(type, o); P.figs = keep; return d; }
@@ -595,7 +595,10 @@ function drawFace(c, r, expr, look, fc, def) {
   const ox = look * r * .28, ey = -r * .12, ex = r * .33, er = Math.max(1.2, r * .11);
   c.fillStyle = fc; c.strokeStyle = fc; c.lineWidth = Math.max(1.4, r * .1); c.lineCap = 'round';
   const dot = (x, y, rr = er) => { c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); };
-  const eyes = () => { dot(ox - ex, ey); dot(ox + ex, ey); };
+  const lash = def && def.lashes;
+  const eyes = () => { dot(ox - ex, ey); dot(ox + ex, ey);
+    if (lash) { c.save(); c.lineWidth = Math.max(.9, r * .06); for (const sd of [-1, 1]) { const x = ox + sd * ex; for (const deg of [15, 40, 65]) { const an = deg * Math.PI / 180, cx2 = sd * Math.cos(an), sy = -Math.sin(an); c.beginPath(); c.moveTo(x + cx2 * er * 1.05, ey + sy * er * 1.05); c.lineTo(x + cx2 * er * 2.2, ey + sy * er * 2.2); c.stroke(); } } c.restore(); } };
+  if (lash && expr !== 'none') { c.save(); c.fillStyle = 'rgba(255,110,150,.5)'; for (const sd of [-1, 1]) { c.beginPath(); c.ellipse(ox + sd * r * .56, r * .24, r * .17, r * .1, 0, 0, 7); c.fill(); } c.restore(); }
   const arc = (x, y, rr, a0, a1) => { c.beginPath(); c.arc(x, y, rr, a0, a1); c.stroke(); };
   const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
   if (def && def.type === 'dog') { c.save(); c.fillStyle = def.color; c.beginPath(); c.ellipse(-r*.95,-r*.2,r*.35,r*.75,.35,0,7); c.ellipse(r*.95,-r*.2,r*.35,r*.75,-.35,0,7); c.fill(); c.restore(); dot(ox, r*.32, r*.16); }
@@ -624,8 +627,21 @@ function drawFace(c, r, expr, look, fc, def) {
 function drawHairBack(c, r, def, look) {
   c.fillStyle = def.hairColor; const b = -(look || 0);
   switch (def.hair) {
-    case 'long': c.beginPath(); c.moveTo(-r*1.12, r*1.6); c.lineTo(-r*1.12, 0); c.arc(0, 0, r*1.12, Math.PI, 0); c.lineTo(r*1.12, r*1.6); c.closePath(); c.fill(); break;
-    case 'ponytail': c.beginPath(); c.ellipse((b || -1)*r*1.15, r*.25, r*.32, r*.85, (b || -1)*-.4, 0, 7); c.fill(); break;
+    case 'long': { // flowing hair down past the shoulders, wavy ends and a shine streak
+      c.beginPath(); c.moveTo(-r*1.05, -r*.2);
+      c.bezierCurveTo(-r*1.4, r*.6, -r*1.3, r*1.5, -r*1.0, r*2.05);
+      c.quadraticCurveTo(-r*.72, r*2.25, -r*.48, r*1.95); c.quadraticCurveTo(-r*.2, r*1.75, 0, r*1.98);
+      c.quadraticCurveTo(r*.2, r*1.75, r*.48, r*1.95); c.quadraticCurveTo(r*.72, r*2.25, r*1.0, r*2.05);
+      c.bezierCurveTo(r*1.3, r*1.5, r*1.4, r*.6, r*1.05, -r*.2);
+      c.arc(0, 0, r*1.12, -.18, Math.PI + .18, true); c.closePath(); c.fill();
+      c.strokeStyle = shadeHex(def.hairColor, .35); c.lineWidth = Math.max(1, r*.12); c.lineCap = 'round';
+      const sd = (look || 1) > 0 ? -1 : 1; c.beginPath(); c.moveTo(sd*r*1.12, r*.3); c.quadraticCurveTo(sd*r*1.25, r*1.1, sd*r*1.0, r*1.7); c.stroke();
+      break; }
+    case 'ponytail': { const bb = b || -1; // a curved tail tied at the back of the head
+      c.beginPath(); c.moveTo(bb*r*.85, -r*.6);
+      c.bezierCurveTo(bb*r*1.85, -r*.45, bb*r*1.8, r*.9, bb*r*1.25, r*1.65);
+      c.bezierCurveTo(bb*r*1.4, r*.85, bb*r*1.2, r*.05, bb*r*.9, -r*.15); c.closePath(); c.fill();
+      c.fillStyle = def.hatColor && def.hat === 'none' ? def.hatColor : '#ff5c8a'; c.beginPath(); c.arc(bb*r*1.02, -r*.42, r*.17, 0, 7); c.fill(); break; }
     case 'pigtails': for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s*r*1.25, r*.35, r*.3, r*.6, s*.5, 0, 7); c.fill(); } break;
   }
 }
@@ -633,8 +649,13 @@ function drawHairFront(c, r, def, look) {
   c.fillStyle = def.hairColor; c.strokeStyle = def.hairColor;
   switch (def.hair) {
     case 'spiky': c.beginPath(); for (let i = 0; i <= 6; i++) { const a = Math.PI*(1.05 + i*.15); const rr = i % 2 ? r*1.45 : r*.92; c.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); } c.closePath(); c.fill(); break;
-    case 'short': case 'long': case 'ponytail': case 'pigtails':
+    case 'short':
       c.beginPath(); c.arc(0, 0, r*1.08, Math.PI*1.02, Math.PI*1.98); c.quadraticCurveTo(r*.3*(look||0), -r*.35, -r*1.06, -r*.1); c.fill(); break;
+    case 'long': case 'ponytail': case 'pigtails': { // side-swept bangs with strands framing the face
+      c.save(); if ((look || 0) < 0) c.scale(-1, 1);
+      c.beginPath(); c.moveTo(-r*1.1, r*.05); c.arc(0, 0, r*1.1, Math.PI, 0);
+      c.lineTo(r*1.06, r*.42); c.quadraticCurveTo(r*.8, -r*.05, r*.25, -r*.48);
+      c.quadraticCurveTo(-r*.35, -r*.36, -r*.82, r*.08); c.lineTo(-r*1.02, r*.48); c.closePath(); c.fill(); c.restore(); break; }
     case 'bun': c.beginPath(); c.arc(0, 0, r*1.06, Math.PI*1.05, Math.PI*1.95); c.closePath(); c.fill(); c.beginPath(); c.arc(0, -r*1.2, r*.42, 0, 7); c.fill(); break;
     case 'curly': for (let i = 0; i < 9; i++) { const a = Math.PI*(.95 + i*.1375); c.beginPath(); c.arc(Math.cos(a)*r, Math.sin(a)*r, r*.32, 0, 7); c.fill(); } break;
   }
@@ -652,6 +673,34 @@ function drawHat(c, r, def, look) {
     case 'wizard': c.beginPath(); c.moveTo(-r*1.5, -r*.65); c.lineTo(r*1.5, -r*.65); c.lineTo(r*.7, -r*.95); c.lineTo(-r*.2*f, -r*2.9); c.lineTo(-r*.7, -r*.95); c.closePath(); c.fill(); c.fillStyle = '#ffd34d'; c.beginPath(); for (let i = 0; i < 10; i++) { const rr = i % 2 ? r*.12 : r*.28, a = -Math.PI/2 + i*Math.PI/5; c.lineTo(-r*.05 + Math.cos(a)*rr, -r*1.35 + Math.sin(a)*rr); } c.fill(); break;
   }
 }
+// a fitted top with a sash at the waist, and a skirt that flares out and follows the thighs
+function drawDress(c, J, def, s, lw) {
+  const H = J[0], N = J[1], col = def.outfitColor, dark = shadeHex(col, -.25), light = shadeHex(col, .3);
+  const sp = Math.atan2(N[1] - H[1], N[0] - H[0]), px = -Math.sin(sp), py = Math.cos(sp);
+  const at = t => [lerp(H[0], N[0], t), lerp(H[1], N[1], t)], off = (p, k) => [p[0] + px * k, p[1] + py * k];
+  const waist = at(.42), chest = at(.84), mid = at(.64);
+  // skirt: hem ends ride along the thighs, pushed apart so it always flares
+  const K = [J[7], J[9]].map(k => [H[0] + (k[0] - H[0]) * 1.0, H[1] + (k[1] - H[1]) * 1.0]);
+  const side = k => (k[0] - H[0]) * px + (k[1] - H[1]) * py;
+  let [hl, hr] = side(K[0]) < side(K[1]) ? K : [K[1], K[0]];
+  hl = off(hl, -13 * s); hr = off(hr, 13 * s);
+  const gap = side(hr) - side(hl); if (gap < 50 * s) { hl = off(hl, -(50 * s - gap) / 2); hr = off(hr, (50 * s - gap) / 2); }
+  const hm = [(hl[0] + hr[0]) / 2, (hl[1] + hr[1]) / 2], bulge = [hm[0] + (hm[0] - waist[0]) * .22, hm[1] + (hm[1] - waist[1]) * .22];
+  const wl = off(waist, -8 * s), wr = off(waist, 8 * s), hipL = off(H, -19 * s), hipR = off(H, 19 * s);
+  c.fillStyle = col; c.beginPath(); c.moveTo(wl[0], wl[1]);
+  c.quadraticCurveTo(hipL[0], hipL[1], hl[0], hl[1]); c.quadraticCurveTo(bulge[0], bulge[1], hr[0], hr[1]);
+  c.quadraticCurveTo(hipR[0], hipR[1], wr[0], wr[1]); c.closePath(); c.fill();
+  // folds and hem trim
+  c.strokeStyle = dark; c.lineCap = 'round'; c.lineWidth = Math.max(1, lw * .22);
+  for (const t of [.35, .65]) { const hp2 = [lerp(hl[0], hr[0], t), lerp(hl[1], hr[1], t)], a = [lerp(waist[0], hp2[0], .35), lerp(waist[1], hp2[1], .35)]; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(lerp(a[0], hp2[0], .85) + (bulge[0] - hm[0]) * t, lerp(a[1], hp2[1], .85) + (bulge[1] - hm[1]) * t); c.stroke(); }
+  c.lineWidth = Math.max(1.5, lw * .45); c.beginPath(); c.moveTo(hl[0], hl[1]); c.quadraticCurveTo(bulge[0], bulge[1], hr[0], hr[1]); c.stroke();
+  // fitted top with a little neckline
+  const cl = off(chest, -12 * s), cr = off(chest, 12 * s), ml = off(mid, -11 * s), mr = off(mid, 11 * s), neck = at(.76);
+  c.fillStyle = col; c.beginPath(); c.moveTo(cl[0], cl[1]); c.quadraticCurveTo(neck[0], neck[1], cr[0], cr[1]);
+  c.quadraticCurveTo(mr[0], mr[1], wr[0], wr[1]); c.lineTo(wl[0], wl[1]); c.quadraticCurveTo(ml[0], ml[1], cl[0], cl[1]); c.fill();
+  // sash at the waist
+  c.strokeStyle = light; c.lineWidth = Math.max(2, lw * .55); c.beginPath(); c.moveTo(wl[0], wl[1]); c.lineTo(wr[0], wr[1]); c.stroke();
+}
 function drawFigure(c, pose, alpha = 1) {
   const def = P.figs[pose.f]; if (!def) return; const T = TYPES[def.type], J = joints(pose), s = def.scale;
   c.save(); c.globalAlpha = alpha; c.lineCap = 'round'; c.lineJoin = 'round';
@@ -667,18 +716,18 @@ function drawFigure(c, pose, alpha = 1) {
     c.fillStyle = def.outfitColor; c.beginPath(); c.moveTo(nk[0], nk[1]); c.quadraticCurveTo(nk[0] + bk, (nk[1] + hp[1]) / 2, hp[0] + bk * 1.4, hp[1] + 30 * s); c.lineTo(hp[0] + bk * .3, hp[1] + 26 * s); c.closePath(); c.fill();
   }
   c.strokeStyle = def.color; c.lineWidth = lw;
+  const seg = i => { const g = T.segs[i]; if (g.circle) return; const a = J[g.p], b = J[i + 1]; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
   if (T.drawBody) { c.save(); T.drawBody(c, J, pose, def, s, lw); c.restore(); }
-  else T.segs.forEach((g, i) => {
-    if (g.circle) return; const a = J[g.p], b = J[i + 1];
-    c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
-  });
+  else if (T.segs === HUMAN_SEGS && def.outfit === 'dress') { // legs, then the dress, then body and arms on top
+    for (const i of [6, 7, 8, 9]) seg(i);
+    drawDress(c, J, def, s, lw); c.strokeStyle = def.color; c.lineWidth = lw;
+    for (const i of [0, 2, 3, 4, 5]) seg(i);
+  }
+  else T.segs.forEach((g, i) => seg(i));
   if (T.segs === HUMAN_SEGS && def.outfit !== 'none' && def.outfit !== 'cape') {
     const hp = J[0], nk = J[1], u = (t) => [lerp(hp[0], nk[0], t), lerp(hp[1], nk[1], t)];
     const sp = pose.a[0] * D, nx = -Math.sin(sp), ny = Math.cos(sp); // spine-perpendicular
     c.fillStyle = def.outfitColor; c.strokeStyle = def.outfitColor;
-    if (def.outfit === 'dress') { const top = u(.62), w0 = 9 * s, w1 = 30 * s, dx = Math.cos(sp), dy = Math.sin(sp);
-      const bot = [hp[0] - dx * 34 * s, hp[1] - dy * 34 * s];
-      c.beginPath(); c.moveTo(top[0] + nx * w0, top[1] + ny * w0); c.lineTo(bot[0] + nx * w1, bot[1] + ny * w1); c.lineTo(bot[0] - nx * w1, bot[1] - ny * w1); c.lineTo(top[0] - nx * w0, top[1] - ny * w0); c.closePath(); c.fill(); }
     if (def.outfit === 'tie') { const a = u(.92), b = u(.45); c.lineWidth = lw * .9; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
     if (def.outfit === 'scarf') { const a = u(.95); c.lineWidth = lw * 1.1; c.beginPath(); c.moveTo(a[0] + nx * 9 * s, a[1] + ny * 9 * s); c.lineTo(a[0] - nx * 9 * s, a[1] - ny * 9 * s); c.stroke();
       c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0] - (pose.look || 1) * 22 * s, a[1] + 14 * s); c.stroke(); }
@@ -1137,7 +1186,7 @@ function hydrate(root) {
 
 function buildLeft() {
   const chars = [
-    ['Man', 'stick', {name:'Man'}], ['Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14'}],
+    ['Man', 'stick', {name:'Man'}], ['Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14', lashes:true}],
     ['Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
     ['Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
     ['Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
@@ -1175,7 +1224,8 @@ function buildPanel() {
         h += `<h3>Quick poses</h3><div class="poses">${Object.keys(POSES).map(k => `<button data-pose="${k}">${POSE_LABELS[k]}</button>`).join('')}</div>`;
         h += `<h3>Look</h3>${selRow('Hair', 'pHair', HAIRS, def.hair, cap)}<div class="row"><span class="lbl">Hair color</span><input type="color" id="pHairC" value="${def.hairColor}"></div>
           ${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>
-          ${selRow('Outfit', 'pOutfit', OUTFITS, def.outfit, cap)}<div class="row"><span class="lbl">Outfit color</span><input type="color" id="pOutfitC" value="${def.outfitColor}"></div>`;
+          ${selRow('Outfit', 'pOutfit', OUTFITS, def.outfit, cap)}<div class="row"><span class="lbl">Outfit color</span><input type="color" id="pOutfitC" value="${def.outfitColor}"></div>
+          <label class="chk" style="margin:4px 0"><input type="checkbox" id="pLash" ${def.lashes ? 'checked' : ''}> Eyelashes &amp; rosy cheeks</label>`;
       } else h += `<h3>Look</h3>${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>`;
     }
     if (body) h += `<h3>Posing mode</h3>
@@ -1201,6 +1251,7 @@ function buildPanel() {
     el.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { snap(); pose.look = +b.dataset.look; buildPanel(); changed(false); });
     el.querySelectorAll('[data-pose]').forEach(b => b.onclick = () => { snap(); applyPose(pose, b.dataset.pose); changed(false); });
     const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
+    if ($('pLash')) $('pLash').onchange = e => { snap(); def.lashes = e.target.checked; thumbsAll(); render(); autosave(); };
     on('faceAll', () => { snap(); let n = 0; for (const f of P.frames) { const q = findPose(f, def.id); if (q) { q.expr = pose.expr; n++; } } toast(`${def.name} now has this face on all ${n} frame${n === 1 ? '' : 's'}`); changed(true); });
     on('aFlip', () => { snap(); flipPose(pose); buildPanel(); changed(false); });
     on('aGround', () => { snap(); groundPose(pose); changed(false); });
@@ -1675,7 +1726,7 @@ function download(blob, name) { const a = document.createElement('a'); a.href = 
 function buildSample() {
   P = newProject('The Big Kick');
   const max = addFigDef('stick', {name:'Max', hat:'cap', hatColor:'#2f7df6'});
-  const lily = addFigDef('stick', {name:'Lily', hair:'ponytail', hairColor:'#7a3e12', outfit:'dress', outfitColor:'#ff5c8a', hat:'bow', hatColor:'#ff5c8a'});
+  const lily = addFigDef('stick', {name:'Lily', hair:'ponytail', hairColor:'#7a3e12', outfit:'dress', outfitColor:'#ff5c8a', hat:'bow', hatColor:'#ff5c8a', lashes:true});
   const ball = addFigDef('ball', {name:'Ball', color:'#e8452e'});
   const dog = addFigDef('dog', {name:'Biscuit', color:'#8a5a2b', thick:8});
   const F = []; let fr;
