@@ -226,6 +226,7 @@ b .ic,kbd .ic{width:14px;height:14px}
     <div class="sep"></div>
     <label class="chk" title="How many ticks this frame stays on screen">Hold <input type="number" id="nHold" min="1" max="240" value="1"></label>
     <button id="bFx" title="Effects for this frame: pick as many as you like"><i data-ic="sparkle"></i> <span id="fxLbl">Effects: none</span></button>
+    <label class="chk" title="How new text shows up on this frame (or on all picked frames). Auto follows the Typewriter box at the top.">Text <select id="sTextFx"></select></label>
   </div>
   <div id="strip"></div>
 </footer>
@@ -813,9 +814,10 @@ function bubblePath(c, L) {
   else if (t.kind === 'thought') { const n = Math.max(8, Math.round((w + h) / 34)); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; const px = L.cx + Math.cos(a) * w / 2 * .86, py = L.cy + Math.sin(a) * h / 2 * .82; c.moveTo(px + h * .22, py); c.arc(px, py, Math.min(w, h) * .22, 0, 7); } c.moveTo(L.cx + w * .42, L.cy); c.ellipse(L.cx, L.cy, w / 2 * .88, h / 2 * .84, 0, 0, 7); }
   else c.rect(x0, y0, w, h);
 }
-function drawText(c, L, reveal, age) {
+function drawText(c, L, reveal, age, anim) {
   const t = L.t; let left = reveal == null ? 1e9 : reveal;
   c.save(); c.lineJoin = 'round';
+  if (anim) { c.globalAlpha *= anim.alpha; if (anim.pop != null && t.kind !== 'title') { c.translate(L.cx, L.cy); c.scale(anim.pop, anim.pop); c.translate(-L.cx, -L.cy); } }
   const fill = t.fill || ({caption:'#fff4c2', narration:'rgba(10,10,14,.78)', title:'#111'}[t.kind] || '#ffffff');
   const ink = t.color || ({narration:'#ffffff', title:'#ffffff', sfx:'#ffcc00', whisper:'#555'}[t.kind] || '#1b1b1b');
   if (t.kind === 'title') { c.fillStyle = fill; c.fillRect(0, 0, W, H); }
@@ -884,7 +886,7 @@ function renderFrame(c, fr, o = {}) {
   if (o.impact) impactSilhouette(c, fr, o);
   const lays = fr.texts.map(t => layoutText(t, fr));
   const order = lays.slice().sort((a, b) => (a.t.kind === 'title') - (b.t.kind === 'title'));
-  const drawTexts = g => { for (const L of order) drawText(g, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null); };
+  const drawTexts = g => { for (const L of order) drawText(g, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null, o.anim ? o.anim[L.t.id] : null); };
   if (o.impact) impactText(c, o, drawTexts); else drawTexts(c);
   if (o.layouts) lastLayouts = lays;
   for (const ov of [].concat(o.overlay || [])) { c.fillStyle = ov; c.fillRect(-20, -20, W + 40, H + 40); }
@@ -1020,7 +1022,7 @@ function buildStrip() {
 function refreshFrameUI() {
   const fr = frame();
   $('frameLbl').textContent = `${cur + 1} / ${P.frames.length}`;
-  $('nHold').value = fr.hold; syncFxUI();
+  $('nHold').value = fr.hold; syncFxUI(); $('sTextFx').value = fr.textFx || 'auto';
   document.querySelectorAll('#bgBtns button').forEach(b => b.classList.toggle('on', b.dataset.bg === fr.bg));
   $('bgColorRow').style.display = fr.bg === 'color' ? 'flex' : 'none'; if (fr.bgColor) $('bgColor').value = fr.bgColor;
   document.querySelectorAll('#strip .thumb').forEach((t, i) => { t.classList.toggle('cur', i === cur); t.classList.toggle('multi', !!(isMulti() && P.frames[i] && multi.has(P.frames[i].id))); });
@@ -1056,7 +1058,7 @@ const fxOf = fr => !fr || !fr.fx || fr.fx === 'none' ? [] : fr.fx.split('+').fil
 const hasFx = (fr, k) => fxOf(fr).includes(k);
 const fxName = k => (FX_LIST.find(x => x[0] === k) || [k, k])[1].toLowerCase();
 function setFx(fr, k, on) { const l = fxOf(fr).filter(x => x !== k); if (on) l.push(k); l.sort((a, b) => FX_LIST.findIndex(x => x[0] === a) - FX_LIST.findIndex(x => x[0] === b)); fr.fx = l.length ? l.join('+') : 'none'; }
-function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; if (!keepText) n.texts = []; return n; }
+function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; delete n.textFx; if (!keepText) n.texts = []; return n; }
 // a blank frame: keeps the scene (background), nothing else
 function addEmptyFrame() { snap(); const fr = frame(); P.frames.splice(cur + 1, 0, {id:uid('f'), hold:1, bg:fr.bg, bgColor:fr.bgColor, fx:'none', poses:[], texts:[]}); cur++; sel = null; buildPanel(); changed(true); goto(cur); toast('Empty frame added'); }
 function addFrame() { snap(); P.frames.splice(cur + 1, 0, cloneFrame(frame(), opt.keepText)); cur++; changed(true); goto(cur); }
@@ -1576,12 +1578,14 @@ cv.addEventListener('dblclick', e => { const h = hitTest(canvasPt(e)); if (h && 
 function frameTiming(fi) {
   const fr = P.frames[fi], prev = fi > 0 ? P.frames[fi - 1] : null, base = fr.hold * 1000 / P.fps;
   const isNew = t => !prev || !prev.texts.some(q => q.id === t.id && q.text === t.text && q.kind === t.kind);
-  const fresh = fr.texts.filter(isNew); let chars = 0; for (const t of fresh) chars += t.text.length;
-  const typeMs = opt.type ? 32 : 0;
-  let dur = base; if (opt.read && fresh.length) dur = Math.max(base, chars * typeMs + 900 + chars * 45);
+  const fresh = fr.texts.filter(isNew); let chars = 0, words = 0; for (const t of fresh) { chars += t.text.length; words += wordEnds(t.text).length; }
+  const tf = fr.textFx || 'auto', typeMs = tf === 'type' ? 32 : tf === 'slow' ? 75 : tf === 'auto' && opt.type ? 32 : 0, wordMs = tf === 'word' ? 230 : 0;
+  let dur = base; if (opt.read && fresh.length) dur = Math.max(base, chars * typeMs + words * wordMs + 900 + chars * 45);
   if (hasFx(fr, 'fadein') || hasFx(fr, 'fadeout')) dur = Math.max(dur, hasFx(fr, 'fadein') && hasFx(fr, 'fadeout') ? 1300 : 700);
-  return {dur, fresh:new Set(fresh.map(t => t.id)), typeMs};
+  return {dur, fresh:new Set(fresh.map(t => t.id)), typeMs, wordMs, tf};
 }
+function wordEnds(s) { const out = []; for (const m of s.matchAll(/\S+/g)) out.push(m.index + m[0].length); return out.length ? out : [0]; }
+const TEXT_FX = [['auto', 'auto'], ['type', 'typewriter'], ['slow', 'slow typewriter'], ['word', 'word by word'], ['fade', 'fade in'], ['pop', 'pop in'], ['instant', 'instant']];
 function startPlay(fromStart, allFrames) {
   if (playing) return stopPlay();
   sel = null; buildPanel();
@@ -1617,13 +1621,22 @@ function playTick(now) {
 }
 // what the story looks like at time `el` ms into frame `fi` (shared by Play, video and GIF export)
 function playState(fi, el, tim, rand) {
-  const fr = P.frames[fi], reveal = {}, age = {}, key = [fi];
+  const fr = P.frames[fi], reveal = {}, age = {}, anim = {}, key = [fi];
   for (const t of fr.texts) {
-    const limit = t.text.length * (tim.typeMs || 0) + 400; let a = el;
-    for (let j = fi - 1; j >= 0 && a < limit; j--) { const q = findText(P.frames[j], t.id); if (!q || q.text !== t.text || q.kind !== t.kind) break; a += frameTiming(j).dur; }
+    // the text style comes from the frame where this text first shows up
+    let j0 = fi; while (j0 > 0) { const q = findText(P.frames[j0 - 1], t.id); if (!q || q.text !== t.text || q.kind !== t.kind) break; j0--; }
+    const m = j0 === fi ? tim : frameTiming(j0), we = m.wordMs ? wordEnds(t.text) : null;
+    const limit = m.wordMs ? we.length * m.wordMs + 400 : m.tf === 'fade' ? 600 : m.tf === 'pop' ? 450 : t.text.length * (m.typeMs || 0) + 400;
+    let a = el; for (let j = fi - 1; j >= j0 && a < limit; j--) a += frameTiming(j).dur;
     if (a >= limit) continue; // fully shown
     age[t.id] = a; if (t.kind === 'sfx' && a < 180) key.push('p' + Math.floor(a / 30));
-    if (tim.typeMs && !['title', 'sfx'].includes(t.kind)) { reveal[t.id] = Math.floor(a / tim.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
+    if (!['title', 'sfx'].includes(t.kind)) {
+      if (m.typeMs) { reveal[t.id] = Math.floor(a / m.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
+      else if (m.wordMs) { const n = Math.min(we.length, Math.floor(a / m.wordMs) + 1); reveal[t.id] = we[n - 1]; key.push('w' + n); }
+    }
+    if (m.tf === 'fade') { const al = Math.min(1, a / 500); anim[t.id] = {alpha:al}; key.push('f' + Math.round(al * 20)); }
+    if (m.tf === 'pop') { const k = Math.min(1, a / 320), c1 = 1.9, back = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+      anim[t.id] = {alpha:Math.min(1, a / 110), pop:.25 + .75 * back}; key.push('q' + Math.round(a / 25)); }
   }
   let shake = null; const overlay = [];
   if (hasFx(fr, 'shake')) { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
@@ -1637,7 +1650,7 @@ function playState(fi, el, tim, rand) {
   if (hasFx(fr, 'fadeout')) { const s0 = hasFx(fr, 'fadein') ? Math.min(650, tim.dur / 2) : 0; if (el > s0) overlay.push(`rgba(0,0,0,${Math.min(1, (el - s0) / Math.max(1, tim.dur - s0)).toFixed(2)})`); }
   if (hasFx(fr, 'flash') && el < 260) overlay.push(`rgba(255,255,255,${(1 - el / 260).toFixed(2)})`);
   key.push(overlay.join(';'), shake ? shake.map(v => v.toFixed(1)).join(',') : '');
-  return {fr, o:{reveal, age, shake, overlay, impact}, key:key.join('|')};
+  return {fr, o:{reveal, age, anim, shake, overlay, impact}, key:key.join('|')};
 }
 
 // -------------------------------------------------------------- animated GIF export (built-in encoder)
@@ -1870,6 +1883,9 @@ $('bPick').onclick = () => { opt.pick = !opt.pick; $('bPick').classList.toggle('
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'edit') buildPanel(); }); $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
 $('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
 $('nHold').onchange = e => { snap(); const v = Math.max(1, Math.min(240, +e.target.value || 1)); selFrames().forEach(f => f.hold = v); changed(true); };
+$('sTextFx').innerHTML = TEXT_FX.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+$('sTextFx').onchange = e => { snap(); const v = e.target.value, fs2 = selFrames(); fs2.forEach(f => { if (v === 'auto') delete f.textFx; else f.textFx = v; }); changed(true);
+  toast(`Text on ${fs2.length > 1 ? fs2.length + ' frames' : 'this frame'}: ${TEXT_FX.find(x => x[0] === v)[1]}`); };
 function syncFxUI() { const l = fxOf(frame()); $('fxLbl').textContent = l.length ? (l.length > 2 ? l.length + ' effects' : l.map(fxName).join(' + ')) : 'Effects: none'; $('bFx').classList.toggle('on', l.length > 0); if (!$('fxMenu').hidden) fillFxMenu(); }
 function fillFxMenu() {
   const fs2 = selFrames(), m = $('fxMenu');
