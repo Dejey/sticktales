@@ -62,6 +62,8 @@ textarea{width:100%;min-height:78px;resize:vertical}
 .exprs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .exprs button{padding:3px 2px;font-size:12px}
 .poses{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#fxMenu{position:fixed;z-index:80;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.2);padding:8px 10px;display:flex;flex-direction:column;gap:5px;min-width:180px}#fxMenu[hidden]{display:none}#fxMenu .hint{margin:2px 0 0;font-size:11px;color:var(--muted)}
+.bases{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.bases button{padding:2px 1px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:1px}.bases button canvas{display:block}
 .poses button{padding:4px 2px;font-size:12px}
 .hint{color:var(--muted);font-size:12.5px}
 .hint kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:11px}
@@ -223,9 +225,7 @@ b .ic,kbd .ic{width:14px;height:14px}
     <button id="bDelFrame" class="danger" title="Delete this frame"><i data-ic="trash"></i> Frame</button>
     <div class="sep"></div>
     <label class="chk" title="How many ticks this frame stays on screen">Hold <input type="number" id="nHold" min="1" max="240" value="1"></label>
-    <label class="chk">Effect <select id="sFx">
-      <option value="none">none</option><option value="shake">shake</option><option value="flash">flash</option>
-      <option value="fadein">fade in</option><option value="fadeout">fade out</option><option value="impact">impact frame</option></select></label>
+    <button id="bFx" title="Effects for this frame: pick as many as you like"><i data-ic="sparkle"></i> <span id="fxLbl">Effects: none</span></button>
   </div>
   <div id="strip"></div>
 </footer>
@@ -235,6 +235,7 @@ b .ic,kbd .ic{width:14px;height:14px}
   <button data-tab="edit"><i data-ic="pencil"></i><span>Edit</span></button>
 </nav>
 </div>
+<div id="fxMenu" hidden></div>
 <div id="render">
   <canvas id="rv" width="960" height="540"></canvas>
   <div class="rbar">
@@ -886,7 +887,7 @@ function renderFrame(c, fr, o = {}) {
   const drawTexts = g => { for (const L of order) drawText(g, L, o.reveal ? o.reveal[L.t.id] : null, o.age ? o.age[L.t.id] : null); };
   if (o.impact) impactText(c, o, drawTexts); else drawTexts(c);
   if (o.layouts) lastLayouts = lays;
-  if (o.overlay) { c.fillStyle = o.overlay; c.fillRect(-20, -20, W + 40, H + 40); }
+  for (const ov of [].concat(o.overlay || [])) { c.fillStyle = ov; c.fillRect(-20, -20, W + 40, H + 40); }
   c.restore();
 }
 // -------------------------------------------------------------- text to speech (the browser's built-in voices)
@@ -1001,7 +1002,7 @@ function buildStrip() {
   P.frames.forEach((fr, i) => {
     const d = document.createElement('div'); d.className = 'thumb' + (i === cur ? ' cur' : ''); d.dataset.i = i;
     d.appendChild(drawThumb(i));
-    d.insertAdjacentHTML('beforeend', `<span class="n">${i + 1}</span>` + (fr.hold > 1 || fr.fx !== 'none' ? `<span class="h">${fr.hold > 1 ? '×' + fr.hold : ''}${fr.fx !== 'none' ? ' ' + fr.fx : ''}</span>` : ''));
+    d.insertAdjacentHTML('beforeend', `<span class="n">${i + 1}</span>` + (fr.hold > 1 || fxOf(fr).length ? `<span class="h">${fr.hold > 1 ? '×' + fr.hold : ''}${fxOf(fr).length ? ' ' + (fxOf(fr).length > 1 ? fxOf(fr).length + ' fx' : fxOf(fr)[0]) : ''}</span>` : ''));
     d.onclick = e => {
       if (e.shiftKey) { const a = P.frames.findIndex(x => x.id === (multiAnchor || frame().id)), lo = Math.min(a < 0 ? cur : a, i), hi = Math.max(a < 0 ? cur : a, i);
         multi = new Set(P.frames.slice(lo, hi + 1).map(x => x.id)); goto(i); return; }
@@ -1019,7 +1020,7 @@ function buildStrip() {
 function refreshFrameUI() {
   const fr = frame();
   $('frameLbl').textContent = `${cur + 1} / ${P.frames.length}`;
-  $('nHold').value = fr.hold; $('sFx').value = fr.fx || 'none';
+  $('nHold').value = fr.hold; syncFxUI();
   document.querySelectorAll('#bgBtns button').forEach(b => b.classList.toggle('on', b.dataset.bg === fr.bg));
   $('bgColorRow').style.display = fr.bg === 'color' ? 'flex' : 'none'; if (fr.bgColor) $('bgColor').value = fr.bgColor;
   document.querySelectorAll('#strip .thumb').forEach((t, i) => { t.classList.toggle('cur', i === cur); t.classList.toggle('multi', !!(isMulti() && P.frames[i] && multi.has(P.frames[i].id))); });
@@ -1050,6 +1051,11 @@ function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { tr
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(t._t); t._t = setTimeout(() => t.style.opacity = 0, 1600); }
 
 // -------------------------------------------------------------- frame ops
+const FX_LIST = [['shake', 'Shake'], ['flash', 'Flash'], ['fadein', 'Fade in'], ['fadeout', 'Fade out'], ['impact', 'Impact frame']];
+const fxOf = fr => !fr || !fr.fx || fr.fx === 'none' ? [] : fr.fx.split('+').filter(Boolean); // several effects are kept as 'shake+flash'
+const hasFx = (fr, k) => fxOf(fr).includes(k);
+const fxName = k => (FX_LIST.find(x => x[0] === k) || [k, k])[1].toLowerCase();
+function setFx(fr, k, on) { const l = fxOf(fr).filter(x => x !== k); if (on) l.push(k); l.sort((a, b) => FX_LIST.findIndex(x => x[0] === a) - FX_LIST.findIndex(x => x[0] === b)); fr.fx = l.length ? l.join('+') : 'none'; }
 function cloneFrame(fr, keepText) { const n = clone(fr); n.id = uid('f'); n.fx = 'none'; if (!keepText) n.texts = []; return n; }
 // a blank frame: keeps the scene (background), nothing else
 function addEmptyFrame() { snap(); const fr = frame(); P.frames.splice(cur + 1, 0, {id:uid('f'), hold:1, bg:fr.bg, bgColor:fr.bgColor, fx:'none', poses:[], texts:[]}); cur++; sel = null; buildPanel(); changed(true); goto(cur); toast('Empty frame added'); }
@@ -1184,14 +1190,15 @@ function hydrate(root) {
   root.querySelectorAll('[data-pv]').forEach(e => { const fr = frame(), p = findPose(fr, e.dataset.pv), d = P.figs[e.dataset.pv]; if (d) e.replaceWith(figPreview(d, p && p.a, 22, 22, p && p.expr, p && p.look)); });
 }
 
-function buildLeft() {
-  const chars = [
+const CHAR_PRESETS = [
     ['Man', 'stick', {name:'Man'}], ['Woman', 'stick', {name:'Woman', hair:'long', outfit:'dress', hairColor:'#6b3a14', lashes:true}],
     ['Kid', 'stick', {name:'Kid', scale:.7, hair:'spiky', hairColor:'#2b2b2b'}], ['Grandpa', 'stick', {name:'Grandpa', scale:.95, hat:'tophat', outfit:'tie', outfitColor:'#2a5bd7'}],
     ['Hero', 'stick', {name:'Hero', outfit:'cape', outfitColor:'#e0413a', hat:'none', color:'#1d3fae'}], ['Wizard', 'stick', {name:'Wizard', hat:'wizard', hatColor:'#5b3bb0', outfit:'scarf', outfitColor:'#5b3bb0'}],
     ['Dog', 'dog', {name:'Dog', color:'#7a4f2a', thick:8}], ['Cat', 'cat', {name:'Cat', color:'#ff8c2e', thick:6}],
     ['Bird', 'bird', {name:'Bird', color:'#3a8ee6', thick:5, scale:1}], ['Blank', 'stick', {name:'Stickman', color:'#000', thick:7}],
   ];
+function buildLeft() {
+  const chars = CHAR_PRESETS;
   $('charBtns').innerHTML = chars.map((c, i) => `<button class="tile" data-i="${i}"><span></span>${c[0]}</button>`).join('');
   $('charBtns').querySelectorAll('button').forEach(b => b.onclick = () => { const c = chars[+b.dataset.i]; const o = clone(c[2]); if (c[1] === 'stick') o.pose = 'stand'; addFigure(c[1], o); });
   $('charBtns').querySelectorAll('button').forEach(b => { const c = chars[+b.dataset.i]; b.querySelector('span').appendChild(figPreview(addFigDefPreview(c[1], c[2]), c[1] === 'stick' ? POSES.wave : null, 56, 40)); });
@@ -1218,9 +1225,10 @@ function buildPanel() {
       <div class="row"><span class="lbl">Size</span><input type="range" id="pScale" min="0.25" max="3" step="0.05" value="${def.scale}"></div>`;
     if (body) {
       h += `<h3>Face (${isMulti() ? multi.size + ' picked frames' : 'this frame'})</h3><div class="exprs">${EXPRS.map(e => `<button data-e="${e}" class="${pose.expr === e ? 'on' : ''}" title="${e === 'none' ? 'no face' : e}"><span data-ex="${e}"></span></button>`).join('')}</div>
-        <div class="ikrow"><button id="faceAll" title="Give this character the face shown above on every frame"><i data-ic="check"></i> Use this face on all frames</button></div>
+        <div class="ikrow"><button id="faceAll" title="Give this character the face shown above on every frame"><i data-ic="check"></i> Use this face on all frames</button></div>${human ? '<div class="ikrow"><button id="poseAll" title="Give this character the pose it has now on every frame (they stay where they are)"><i data-ic="check"></i> Use this pose on all frames</button></div>' : ''}
         <h3>Looking</h3><div class="grid3"><button data-look="-1" class="${pose.look < 0 ? 'on' : ''}"><i data-ic="left"></i> Left</button><button data-look="0" class="${!pose.look ? 'on' : ''}"><i data-ic="dot"></i> Front</button><button data-look="1" class="${pose.look > 0 ? 'on' : ''}">Right <i data-ic="right"></i></button></div>`;
       if (human) {
+        h += `<h3>Base (all frames)</h3><div class="bases">${CHAR_PRESETS.map((c, i) => c[1] === 'stick' ? `<button data-base="${i}" title="Make ${esc(def.name)} look like the ${c[0]} on every frame (keeps name and poses)"><span></span>${c[0]}</button>` : '').join('')}</div>`;
         h += `<h3>Quick poses</h3><div class="poses">${Object.keys(POSES).map(k => `<button data-pose="${k}">${POSE_LABELS[k]}</button>`).join('')}</div>`;
         h += `<h3>Look</h3>${selRow('Hair', 'pHair', HAIRS, def.hair, cap)}<div class="row"><span class="lbl">Hair color</span><input type="color" id="pHairC" value="${def.hairColor}"></div>
           ${selRow('Hat', 'pHat', HATS, def.hat, cap)}<div class="row"><span class="lbl">Hat color</span><input type="color" id="pHatC" value="${def.hatColor}"></div>
@@ -1235,6 +1243,7 @@ function buildPanel() {
     h += `<h3>Actions</h3><div class="grid2">
       <button id="aFlip" title="F"><i data-ic="flip"></i> Flip</button><button id="aGround"><i data-ic="ground"></i> On ground</button>
       <button id="aFwd"><i data-ic="up"></i> Bring front</button><button id="aBack"><i data-ic="down"></i> Send back</button>
+      <button id="aCopy" title="Ctrl+C, then Ctrl+V on any frame"><i data-ic="clip"></i> Copy</button><button id="aPaste" title="Ctrl+V: paste the copied character here"><i data-ic="paste"></i> Paste</button>
       <button id="aDup" title="Ctrl+D"><i data-ic="copy"></i> Duplicate</button>${body ? '<button id="aSay"><i data-ic="chat"></i> Make it talk</button>' : '<span></span>'}
       <button id="aDel" class="danger" title="Delete"><i data-ic="x"></i> This frame</button><button id="aDelAll" class="danger"><i data-ic="x"></i> All frames</button></div>
       <p class="hint">Drag <b style="color:#e3342f">red</b> dots to bend joints (hold <kbd>Shift</kbd> or tick "one piece only" to move only that one piece). With IK on, drag the <b style="color:#1f9d55">green</b> hands/feet and the elbows and knees bend by themselves. Drag the <b style="color:#ff9a1a">orange</b> dot or the body to move it.</p>`;
@@ -1253,6 +1262,16 @@ function buildPanel() {
     const on = (id, fn) => { const e = $(id); if (e) e.onclick = fn; };
     if ($('pLash')) $('pLash').onchange = e => { snap(); def.lashes = e.target.checked; thumbsAll(); render(); autosave(); };
     on('faceAll', () => { snap(); let n = 0; for (const f of P.frames) { const q = findPose(f, def.id); if (q) { q.expr = pose.expr; n++; } } toast(`${def.name} now has this face on all ${n} frame${n === 1 ? '' : 's'}`); changed(true); });
+    el.querySelectorAll('[data-base]').forEach(b => { const c = CHAR_PRESETS[+b.dataset.base];
+      b.querySelector('span').appendChild(figPreview(addFigDefPreview(c[1], c[2]), pose.a, 40, 34, pose.expr, pose.look));
+      b.onclick = () => { snap(); const nd = addFigDefPreview(c[1], c[2]), oldScale = def.scale, grounded = [];
+        for (const f of P.frames) { const q = findPose(f, def.id); if (q && Math.abs(figBottom(q) - GROUND) < 4) grounded.push(q); }
+        for (const k of ['color', 'thick', 'scale', 'hair', 'hairColor', 'hat', 'hatColor', 'outfit', 'outfitColor', 'lashes']) def[k] = nd[k];
+        if (def.scale !== oldScale) grounded.forEach(groundPose);
+        toast(`${def.name} now uses the ${c[0]} base on every frame`); buildPanel(); changed(true); }; });
+    on('poseAll', () => { snap(); let n = 0; for (const f of P.frames) { const q = findPose(f, def.id); if (q && q !== pose) { const g = Math.abs(figBottom(q) - GROUND) < 4; q.a = pose.a.slice(); q.ik = pose.ik; if (g) groundPose(q); n++; } } toast(`${def.name} has this pose on all ${n + 1} frame${n ? 's' : ''}`); changed(true); });
+    on('aCopy', () => { const m = copyFig(); if (m && navigator.clipboard) navigator.clipboard.writeText(m).catch(() => {}); });
+    on('aPaste', pasteFig);
     on('aFlip', () => { snap(); flipPose(pose); buildPanel(); changed(false); });
     on('aGround', () => { snap(); groundPose(pose); changed(false); });
     on('aFwd', () => { snap(); fr.poses.splice(fr.poses.indexOf(pose), 1); fr.poses.push(pose); changed(false); });
@@ -1318,7 +1337,7 @@ function buildPanel() {
     ${fr.texts.map(t => `<button data-txt="${t.id}"><span data-tk="${t.kind}" data-w="24" data-h="17"></span>${esc(t.text.split('\n')[0].slice(0, 28)) || '(empty)'}</button>`).join('')}</div>
     ${hasTTS ? `<h3>Text to speech, every text</h3><div class="ikrow"><button id="ovTtsOn">Read all aloud</button><button id="ovTtsOff">All silent</button></div>
     <div class="row"><span class="lbl">Voice for every text</span><select id="ovVoice"><option value="">(pick a voice)</option><option value="__default">Default (fast)</option>${voiceList().map(v => `<option value="${esc(v.name)}">${esc(v.name.replace(/^Microsoft |^Google /, ''))} (${esc(v.lang)})${v.localService ? '' : ' · online'}</option>`).join('')}</select></div>` : ''}
-    <div class="ikrow"><button id="ovPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste text${clipText ? ': “' + esc(clipText.text.split('\n')[0].slice(0, 18)) + '”' : ''}</button></div>
+    <div class="ikrow"><button id="ovPaste" title="Ctrl+V"><i data-ic="paste"></i> Paste text${clipText ? ': “' + esc(clipText.text.split('\n')[0].slice(0, 18)) + '”' : ''}</button>${clipFig ? `<button id="ovPasteFig" title="Ctrl+V after copying a character"><i data-ic="paste"></i> Paste ${esc(clipFig.def.name)}</button>` : ''}</div>
     <h3>Posing mode, every character</h3>
     <div class="ikrow"><button id="ikEvOff">Normal on all frames</button><button id="ikEvOn">IK on all frames</button></div>
     <h3>How to make a story</h3>
@@ -1333,7 +1352,7 @@ function buildPanel() {
     <h3>Shortcuts</h3>
     <p class="hint"><kbd>Space</kbd> play · <kbd>L</kbd> loop · <kbd>R</kbd> render · <kbd>H</kbd> hide dots · <kbd>N</kbd> next frame · <kbd>E</kbd> empty frame · <kbd>T</kbd> smooth · <kbd>←</kbd><kbd>→</kbd> frames · <kbd>Del</kbd> remove · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> copy/paste text · <kbd>Ctrl+D</kbd> duplicate · <kbd>Alt</kbd>+drag resize · <kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click frames to pick many · <kbd>F</kbd> flip · <kbd>Ctrl+Z</kbd> undo</p>`;
   hydrate(el);
-  $('ovPaste').onclick = pasteButton;
+  $('ovPaste').onclick = pasteButton; if ($('ovPasteFig')) $('ovPasteFig').onclick = pasteFig;
   if ($('ovTtsOn')) { $('ovTtsOn').onclick = () => ttsAll(true); $('ovTtsOff').onclick = () => ttsAll(false); }
   if ($('ovVoice')) $('ovVoice').onchange = e => { const val = e.target.value; if (!val) return;
     const src = {voice:val === '__default' ? undefined : val}; voiceToAll(src, undefined, ['voice']); hushTTS(); speakText({text:'This is the new voice.', voice:src.voice, id:'_preview'}, true); };
@@ -1379,6 +1398,30 @@ function pasteFrames() {
   P.frames.splice(cur + 1, 0, ...nf); multi = null; sel = null; buildPanel(); changed(true); goto(cur + 1);
   toast(`Pasted ${nf.length} frame${nf.length === 1 ? '' : 's'}`);
 }
+// a copied character or prop (its look + pose), also kept in the browser so it can go into another story
+let clipFig = null; try { clipFig = JSON.parse(localStorage.getItem('sticktales_clipfig') || 'null'); } catch (e) {}
+function copyFig() {
+  const fr = frame(), p = sel && sel.kind === 'fig' ? findPose(fr, sel.id) : null; if (!p) return null;
+  const d = P.figs[p.f]; clipFig = {marker:`[StickTales character: ${d.name}]`, def:clone(d), pose:clone(p)};
+  try { localStorage.setItem('sticktales_clipfig', JSON.stringify(clipFig)); } catch (e) {}
+  lastCopy = 'fig'; toast(`Copied ${d.name}. Go to any frame and press Ctrl+V (or Paste character)`);
+  return clipFig.marker;
+}
+function pasteFig() {
+  if (!clipFig) return toast('Nothing to paste: select a character and press Ctrl+C first');
+  snap(); const targets = selFrames(), src = clipFig.def;
+  // same character where it's missing; a new copy ("Name 2") where it's already there
+  let def = P.figs[src.id]; if (!def) def = P.figs[src.id] = clone(src);
+  let twin = null; const mk2 = () => twin || (twin = Object.assign(clone(src), {id:uid('g'), name:src.name + ' 2'}), P.figs[twin.id] = twin, twin);
+  let pick = null;
+  for (const f of targets) {
+    const np = clone(clipFig.pose);
+    if (findPose(f, def.id)) { np.f = mk2().id; np.x += 50; } else np.f = def.id;
+    f.poses.push(np); if (f === frame()) pick = np.f;
+  }
+  sel = pick ? {kind:'fig', id:pick} : null; thumbsSel(); buildPanel(); changed(true); if (isPhone()) setTab('edit');
+  toast(targets.length > 1 ? `Pasted ${src.name} into ${targets.length} frames` : `Pasted ${twin ? twin.name : src.name}`);
+}
 function copySelText(cut) {
   const fr = frame(), t = sel && sel.kind === 'text' ? findText(fr, sel.id) : null; if (!t) return null;
   const a = textAnchor(t, fr); clipText = Object.assign(clone(t), {absX:a.x, absY:a.y});
@@ -1404,12 +1447,14 @@ function pasteText(plain) {
 }
 const typingIn = el => { const tag = (el && el.tagName || '').toLowerCase(); return tag === 'textarea' || (tag === 'input' && !['checkbox', 'range', 'color', 'button'].includes(el.type)); };
 document.addEventListener('copy', e => { if (typingIn(e.target) || rv || playing) return;
+  if (sel && sel.kind === 'fig' && findPose(frame(), sel.id)) { e.clipboardData.setData('text/plain', copyFig()); e.preventDefault(); return; }
   if (!(sel && sel.kind === 'text')) { e.clipboardData.setData('text/plain', copyFrames()); e.preventDefault(); return; }
   const s2 = copySelText(false); if (s2 != null) { e.clipboardData.setData('text/plain', s2); e.preventDefault(); } });
 document.addEventListener('cut', e => { if (typingIn(e.target) || rv || !(sel && sel.kind === 'text')) return; const t = findText(frame(), sel.id); if (t) { e.clipboardData.setData('text/plain', t.text); e.preventDefault(); copySelText(true); } });
 document.addEventListener('paste', e => { if (typingIn(e.target) || rv || playing) return; e.preventDefault();
   const plain = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
-  if (clipFrames && (plain === clipFrames.marker || (!plain && lastCopy === 'frames'))) pasteFrames(); else pasteText(plain);
+  if (clipFig && (plain === clipFig.marker || (!plain && lastCopy === 'fig'))) pasteFig();
+  else if (clipFrames && (plain === clipFrames.marker || (!plain && lastCopy === 'frames'))) pasteFrames(); else pasteText(plain);
 });
 async function pasteButton() { // buttons can't see the system clipboard without asking, so try, then fall back to the last copied bubble
   let plain = ''; if (!clipText && navigator.clipboard && navigator.clipboard.readText) { try { plain = await navigator.clipboard.readText(); } catch (e) {} }
@@ -1534,7 +1579,7 @@ function frameTiming(fi) {
   const fresh = fr.texts.filter(isNew); let chars = 0; for (const t of fresh) chars += t.text.length;
   const typeMs = opt.type ? 32 : 0;
   let dur = base; if (opt.read && fresh.length) dur = Math.max(base, chars * typeMs + 900 + chars * 45);
-  if (fr.fx === 'fadein' || fr.fx === 'fadeout') dur = Math.max(dur, 700);
+  if (hasFx(fr, 'fadein') || hasFx(fr, 'fadeout')) dur = Math.max(dur, hasFx(fr, 'fadein') && hasFx(fr, 'fadeout') ? 1300 : 700);
   return {dur, fresh:new Set(fresh.map(t => t.id)), typeMs};
 }
 function startPlay(fromStart, allFrames) {
@@ -1580,18 +1625,18 @@ function playState(fi, el, tim, rand) {
     age[t.id] = a; if (t.kind === 'sfx' && a < 180) key.push('p' + Math.floor(a / 30));
     if (tim.typeMs && !['title', 'sfx'].includes(t.kind)) { reveal[t.id] = Math.floor(a / tim.typeMs); key.push(Math.min(reveal[t.id], t.text.length)); }
   }
-  let shake = null, overlay = null;
-  if (fr.fx === 'shake') { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
+  let shake = null; const overlay = [];
+  if (hasFx(fr, 'shake')) { const k = Math.max(0, 1 - el / 500) * 9; if (k > 0) shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k]; }
   let impact = null;
-  if (fr.fx === 'impact') {
+  if (hasFx(fr, 'impact')) {
     const hit = fr.texts.find(t => t.kind === 'sfx') || fr.texts.find(t => t.kind === 'shout'), a = hit ? textAnchor(hit, fr) : {x:W / 2, y:H / 2};
     impact = {phase:Math.floor(el / 75), cx:a.x, cy:a.y}; key.push('i' + impact.phase);
     const k = 4 + Math.max(0, 1 - el / 450) * 12; shake = [(rand() - .5) * 2 * k, (rand() - .5) * 2 * k];
   }
-  if (fr.fx === 'flash' && el < 260) overlay = `rgba(255,255,255,${(1 - el / 260).toFixed(2)})`;
-  if (fr.fx === 'fadein' && el < 650) overlay = `rgba(0,0,0,${(1 - el / 650).toFixed(2)})`;
-  if (fr.fx === 'fadeout') overlay = `rgba(0,0,0,${Math.min(1, el / tim.dur).toFixed(2)})`;
-  key.push(overlay || '', shake ? shake.map(v => v.toFixed(1)).join(',') : '');
+  if (hasFx(fr, 'fadein') && el < 650) overlay.push(`rgba(0,0,0,${(1 - el / 650).toFixed(2)})`);
+  if (hasFx(fr, 'fadeout')) { const s0 = hasFx(fr, 'fadein') ? Math.min(650, tim.dur / 2) : 0; if (el > s0) overlay.push(`rgba(0,0,0,${Math.min(1, (el - s0) / Math.max(1, tim.dur - s0)).toFixed(2)})`); }
+  if (hasFx(fr, 'flash') && el < 260) overlay.push(`rgba(255,255,255,${(1 - el / 260).toFixed(2)})`);
+  key.push(overlay.join(';'), shake ? shake.map(v => v.toFixed(1)).join(',') : '');
   return {fr, o:{reveal, age, shake, overlay, impact}, key:key.join('|')};
 }
 
@@ -1825,7 +1870,19 @@ $('bPick').onclick = () => { opt.pick = !opt.pick; $('bPick').classList.toggle('
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); if (b.dataset.tab === 'edit') buildPanel(); }); $('bDupFrame').onclick = dupFrame; $('bDelFrame').onclick = delFrame;
 $('bMoveL').onclick = () => moveFrame(-1); $('bMoveR').onclick = () => moveFrame(1); $('bTween').onclick = tween;
 $('nHold').onchange = e => { snap(); const v = Math.max(1, Math.min(240, +e.target.value || 1)); selFrames().forEach(f => f.hold = v); changed(true); };
-$('sFx').onchange = e => { snap(); selFrames().forEach(f => f.fx = e.target.value); changed(true); };
+function syncFxUI() { const l = fxOf(frame()); $('fxLbl').textContent = l.length ? (l.length > 2 ? l.length + ' effects' : l.map(fxName).join(' + ')) : 'Effects: none'; $('bFx').classList.toggle('on', l.length > 0); if (!$('fxMenu').hidden) fillFxMenu(); }
+function fillFxMenu() {
+  const fs2 = selFrames(), m = $('fxMenu');
+  m.innerHTML = FX_LIST.map(([k, lab]) => { const n = fs2.filter(f => hasFx(f, k)).length; return `<label class="chk"><input type="checkbox" data-fx="${k}"${n === fs2.length ? ' checked' : ''}> ${lab}</label>`; }).join('')
+    + `<button id="fxNone">None</button><p class="hint">Tick as many as you like${fs2.length > 1 ? ' · changes all ' + fs2.length + ' picked frames' : ''}</p>`;
+  m.querySelectorAll('[data-fx]').forEach((b, i) => { const n = fs2.filter(f => hasFx(f, b.dataset.fx)).length; b.indeterminate = n > 0 && n < fs2.length;
+    b.onchange = () => { snap(); fs2.forEach(f => setFx(f, b.dataset.fx, b.checked)); changed(true); }; });
+  $('fxNone').onclick = () => { snap(); fs2.forEach(f => f.fx = 'none'); changed(true); };
+}
+$('bFx').onclick = e => { e.stopPropagation(); const m = $('fxMenu'); if (!m.hidden) { m.hidden = true; return; }
+  m.hidden = false; fillFxMenu(); const r = $('bFx').getBoundingClientRect(), mh = m.offsetHeight, mw = m.offsetWidth;
+  m.style.left = Math.max(6, Math.min(innerWidth - mw - 6, r.left)) + 'px'; m.style.top = (r.top - mh - 6 > 6 ? r.top - mh - 6 : r.bottom + 6) + 'px'; };
+document.addEventListener('pointerdown', e => { const m = $('fxMenu'); if (!m.hidden && !m.contains(e.target) && !$('bFx').contains(e.target)) m.hidden = true; });
 $('bBgAll').onclick = () => { snap(); const fr = frame(); P.frames.forEach(f => { f.bg = fr.bg; f.bgColor = fr.bgColor; }); thumbCache.clear(); changed(true); toast('Scene used on every frame'); };
 let bgSnap = false; $('bgColor').addEventListener('input', e => { if (!bgSnap) { snap(); bgSnap = true; } selFrames().forEach(f => f.bgColor = e.target.value); render(); thumbsSel(); autosave(); }); $('bgColor').addEventListener('change', () => bgSnap = false);
 $('bHelp').onclick = () => { $('modalBox').innerHTML = `<h2>How StickTales works</h2>
